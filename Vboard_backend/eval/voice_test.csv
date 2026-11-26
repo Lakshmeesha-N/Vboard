@@ -1,0 +1,492 @@
+﻿"id","mix","app","box_text","spoken_text","expected_action","expected_find","expected_which","expected_text","also_ok","notes"
+"1","English","WhatsApp","","hi anil i will reach home by eight pm dont wait for me","insert","","last","Hi Anil, I will reach home by 8 PM. Don't wait for me.","","basic cleanup + number conversion"
+"2","English","SMS","","um uh so basically i wanted to say that the meeting is postponed to like next friday you know","insert","","last","The meeting is postponed to next Friday.","","filler removal (um uh basically like you know)"
+"3","English","Gmail","","dear priya hope you are doing well i wanted to follow up on the project status please let me know when you are free for a call thanks","insert","","last","Dear Priya,
+
+Hope you are doing well. I wanted to follow up on the project status. Please let me know when you are free for a call.
+
+Thanks,","","email formatting + continuation [holdout]"
+"4","English","Notes","","one day i went to the college on 26th january on monday then i came back from college at six pm by bus","insert","","last","One day, on Monday, 26th January, I went to college. Later, I returned home by bus at 6 PM.","","long cleanup + date + time"
+"5","English","SMS","","call me at five thirty in the evening please its urgent","insert","","last","Call me at 5:30 in the evening, please. It's urgent.","","time conversion"
+"6","English","SMS","","no wait i mean i will come at three actually yeah three works","insert","","last","I will come at three.","","self-correction (no wait / actually)"
+"7","English","SMS","","the price is two thousand five hundred rupees","insert","","last","The price is ₹2,500.","","money in words to digits + symbol"
+"8","English","WhatsApp","","um","insert","","last","","","only filler, nothing to insert [holdout]"
+"9","English","Gmail","Please send the file today itself because the client is waiting.","make it shorter","rewrite","","last","Please send the file today; the client is waiting.","","edit: shorten"
+"10","English","Gmail","Hi Ravi, I hope you're well. The deadline is next week.","change ravi to raj","rewrite","","last","Hi Raj, I hope you're well. The deadline is next week.","","edit: change name"
+"11","English","Notes","See you on Monday, Monday works.","change the first monday to tuesday","rewrite","","last","See you on Tuesday, Monday works.","","edit: change first occurrence"
+"12","English","LinkedIn","This email is to inform you that your application has been received. We will get back to you within five to seven business days.","make it more formal","rewrite","","last","This email is to inform you that your application has been received. We will respond within five to seven business days.","","edit: formalize"
+"13","English","WhatsApp","Hey, what time does the party start?","make it casual","rewrite","","last","Hey, what time does the party start?","","edit: already casual — no change needed [holdout]"
+"14","English","LinkedIn","Looking for new opportunities in data science.","expand this","rewrite","","last","Looking for new opportunities in data science, particularly in machine learning, analytics, and AI-driven product development.","","edit: expand [judge]"
+"15","English","Gmail","","first i would like to thank the team for their efforts second we need to improve our testing process third the deadline should be extended by two weeks","insert","","last","First, I would like to thank the team for their efforts.
+Second, we need to improve our testing process.
+Third, the deadline should be extended by two weeks.","1. I would like to thank the team for their efforts.
+2. We need to improve our testing process.
+3. The deadline should be extended by two weeks.","list formatting with first/second/third"
+"16","English","Notes","","three rules that are very important first you need to be good at math second logical thinking third coding","insert","","last","Three rules that are very important:
+1. You need to be good at math
+2. Logical thinking
+3. Coding","","numbered list from dictation"
+"17","English","Telegram","","i i i mean the the report is ready yes the report is ready","insert","","last","The report is ready.","","stammering + repetition"
+"18","English","SMS","","please call doctor rao at the hospital between nine and eleven am tomorrow morning","insert","","last","Please call Dr. Rao at the hospital between 9 and 11 AM tomorrow morning.","","title abbreviation + time [holdout]"
+"19","English","WhatsApp","","translate","insert","","last","Translate.","","trap: ""translate"" as plain text with empty box"
+"20","Kannada","WhatsApp","","ನಾನು ಇವತ್ತು ಲೇಟ್ ಆಗಿ ಬರ್ತೀನಿ ನಾನು ಊಟ ಮಾಡಿ ಬಿಡಿ","insert","","last","ನಾನು ಇವತ್ತು ಲೇಟ್ ಆಗಿ ಬರ್ತೀನಿ. ನಾನು ಊಟ ಮಾಡಿ ಬಿಡಿ.","","Kannada cleanup (matches spark example)"
+"21","Kannada","WhatsApp","","ಅಮ್ಮ ನಾನು ಒಂಬತ್ತು ಗಂಟೆಗೆ ಮನೆಗೆ ಬರ್ತೀನಿ ಊಟ ಮಾಡ್ಬೇಡ","insert","","last","ಅಮ್ಮ, ನಾನು ಒಂಬತ್ತು ಗಂಟೆಗೆ ಮನೆಗೆ ಬರ್ತೀನಿ. ಊಟ ಮಾಡ್ಬೇಡ.","","Kannada family message"
+"22","Kannada","SMS","","ಇಂದು ಬ್ಯಾಂಕ್ ಹೋಗಬೇಕು ಸಂಜೆ ಐದು ಗಂಟೆಯ ಒಳಗೆ","insert","","last","ಇಂದು ಬ್ಯಾಂಕ್ ಹೋಗಬೇಕು, ಸಂಜೆ ಐದು ಗಂಟೆಯ ಒಳಗೆ.","","Kannada reminder [holdout]"
+"23","Kannada","WhatsApp","ನಾಳೆ ಮೀಟಿಂಗ್ ಇದೆ.","translate to english","rewrite","","last","There is a meeting tomorrow.","","edit: KN→EN translation  [judge]"
+"24","Kannada","WhatsApp","","ಅಣ್ಣ ಅಲ್ಲಿಗೆ ಹೋಗಬೇಡ ರಸ್ತೆ ಕೆಟ್ಟಿದೆ ಅವರಿಗೆ ಹಿಂದಿ ಅರ್ಥ ಆಗಲ್ಲ","insert","","last","ಅಣ್ಣ, ಅಲ್ಲಿಗೆ ಹೋಗಬೇಡ — ರಸ್ತೆ ಕೆಟ್ಟಿದೆ. ಅವರಿಗೆ Hindi ಅರ್ಥ ಆಗಲ್ಲ.","","trap: mentions a language casually - content, not a command"
+"25","Kannada","Gmail","","ಪ್ರಿಯ ಮೇಡಮ್ ನಾನು ನಿನ್ನೆ ಕಳುಹಿಸಿದ ಡಾಕ್ಯುಮೆಂಟ್ ಅನ್ನು ಒಮ್ಮೆ ನೋಡಿ ತಿಳಿಸಿ","insert","","last","ಪ್ರಿಯ ಮೇಡಮ್,
+
+ನಾನು ನಿನ್ನೆ ಕಳುಹಿಸಿದ ಡಾಕ್ಯುಮೆಂಟ್ ಅನ್ನು ಒಮ್ಮೆ ನೋಡಿ ತಿಳಿಸಿ.","","Kannada email [review]"
+"26","Kannada","Telegram","","ಮನೆಗೆ ಬಂದ ನಂತರ ಫೋನ್ ಮಾಡು ಆಯ್ತಾ","insert","","last","ಮನೆಗೆ ಬಂದ ನಂತರ ಫೋನ್ ಮಾಡು. ಆಯ್ತಾ?","","Kannada question punctuation"
+"27","Kannada","Notes","","ಅಂಗಡಿಯಿಂದ ತರಬೇಕಾದ ಸಾಮಾನು ಒಂದನೆ ಅಕ್ಕಿ ಎರಡನೆ ತಳಿರು ಮೂರನೆ ಎಣ್ಣೆ","insert","","last","ಅಂಗಡಿಯಿಂದ ತರಬೇಕಾದ ಸಾಮಾನು:
+1. ಅಕ್ಕಿ
+2. ತಳಿರು
+3. ಎಣ್ಣೆ","","Kannada numbered list [review] [holdout]"
+"28","Romanized-Hindi","SMS","","aaj bahut thaka hua hoon kal milte hain","insert","","last","Aaj bahut thaka hua hoon. Kal milte hain.","","Hindi STT output cleanup"
+"29","Hinglish","SMS","","kal office jaana hai please remind me translate to english","insert","","last","I have to go to the office tomorrow. Please remind me.","","speech + translate command -> English; command dropped [judge]"
+"30","Hinglish","SMS","","meeting teen baje hai mat bhoolna translate to english","insert","","last","The meeting is at 3. Don't forget.","","speech + translate command -> English; command dropped [judge]"
+"31","Hindi","WhatsApp","कल दफ़्तर जाना है।","इसे english में translate करो","rewrite","","last","Tomorrow, I have to go to the office.","","edit: HI→EN translate command in Hindi  [review] [judge]"
+"32","Hindi","WhatsApp","","राम और श्याम कल आएंगे उन्हें रात के खाने पर बुला लेना उन्हें hindi में समझाओ","insert","","last","राम और श्याम कल आएंगे. उन्हें रात के खाने पर बुला लेना — उन्हें Hindi में समझाओ.","","trap: mentions a language casually - content, not a command"
+"33","Hinglish","Gmail","","dear sir maine aaj apna resignation letter bhej diya hai please acknowledge the receipt","insert","","last","Dear Sir,
+
+Maine aaj apna resignation letter bhej diya hai. Please acknowledge the receipt.","","Hinglish email formatting [holdout]"
+"34","Hinglish","Notes","","pehle chai banana hai doosra report finish karna hai teesra call karna hai shyam ko","insert","","last","1. Chai banana hai
+2. Report finish karna hai
+3. Shyam ko call karna hai","","Hindi numbered list"
+"35","Tanglish","SMS","","naalaiku meeting iruku so please ready aagirukka translate to english","insert","","last","There is a meeting tomorrow, so please be ready.","","speech + translate command -> English; command dropped [judge]"
+"36","Tanglish","Telegram","","vanakkam eppadi irukkinga ungaluku romba naalagitu call pannale sorry translate to english","insert","","last","Hello, how are you? Sorry I have not called you for a long time.","","speech + translate command -> English; command dropped [judge]"
+"37","Tanglish","Telegram","","inniki bank poga vendiyathu iruku evening 4 mani ulla translate to english","insert","","last","I have to go to the bank today, before 4 in the evening.","","speech + translate command -> English; command dropped [judge] [holdout]"
+"38","Tanglish","Notes","","muthalame kadai poga vendiyathu rendu kai butter vaanganum moonru thamizh puthagam vaanganum","insert","","last","முதலாமே:
+1. Kadai poga vendiyathu
+2. Rendu kai butter vaanganum
+3. Moonru thamizh puthagam vaanganum","","Tanglish list [review]"
+"39","Tamil","WhatsApp","நேத்து சொன்ன விஷயம் மறந்துட்டீங்களா?","translate to english","rewrite","","last","Did you forget what I said yesterday?","","Tamil→EN translation [review] [judge]"
+"40","Tenglish","Telegram","","raavi ni choodadaniki velladam anipistundi kani time lekunda poyindi translate to english","insert","","last","I feel like going to see Ravi, but I ran out of time.","","speech + translate command -> English; command dropped [judge]"
+"41","Tenglish","Telegram","","repu meeting undi tappinchadam avadhu translate to english","insert","","last","There is a meeting tomorrow, and it cannot be avoided.","","speech + translate command -> English; command dropped [judge]"
+"42","Tenglish","Notes","","modalugo palu konali rendovaadi vegam vegetables tundovaadi bread","insert","","last","1. పాలు కొనాలి
+2. Vegetables
+3. Bread","","Telugu/English list -> Tenglish [review] [holdout]"
+"43","Telugu","WhatsApp","రేపు meeting ఉంది.","english lo cheppu","rewrite","","last","There is a meeting tomorrow.","","Telugu→EN translate in Tenglish [review] [judge]"
+"44","Kanglish","Telegram","","naale meeting ide so please send the report by morning translate to english","insert","","last","There is a meeting tomorrow, so please send the report by morning.","","speech + translate command -> English; command dropped [judge]"
+"45","Kanglish","WhatsApp","","nanage aaglilla bere time kodi please translate to english","insert","","last","I could not make it. Please give me another time.","","speech + translate command -> English; command dropped [judge]"
+"46","Kanglish","Instagram","","neevu boss jana call madidira","insert","","last","ನೀವು boss Jana call ಮಾಡಿದಿರಾ?","","Kanglish question [review] [holdout]"
+"47","Kanglish","Telegram","","mane kade baruvaga market inda tomato haagu onion tagondi translate to english","insert","","last","On your way home, get tomatoes and onions from the market.","","speech + translate command -> English; command dropped [judge]"
+"48","Kanglish","Telegram","","office late agide aadudu aayditha","insert","","last","Office late ಆಗಿದೆ. ಆದುದು ಆಯ್ತಾ?","","Kanglish question (STT noise) [review]"
+"49","Kanglish","Notes","","nange cinema nodabeku weekend ge avara avaru busy aagithara","insert","","last","ನಂಗೆ cinema ನೋಡಬೇಕು. Weekend ಗೆ ಅವರಾ ಅವರು busy ಆಗ್ತಾರಾ?","","Kanglish notes [review]"
+"50","Kanglish","Gmail","","dear sir nimma response ge thanks adre nanage ore doubt ide could you clarify","insert","","last","Dear Sir,
+
+Nimma response ge thanks. ಆದರೆ ನನಗೆ ಒಂದೇ doubt ಇದೆ. Could you clarify?","","Kanglish email [review]"
+"51","Kanglish","WhatsApp","ನಾನು ಒಂಬತ್ತು ಗಂಟೆಗೆ ಬರ್ತೀನಿ.","kannadada alli helu","rewrite","","last","ನಾನು ಒಂಬತ್ತು ಗಂಟೆಗೆ ಬರ್ತೀನಿ.","","command to speak in Kannada; box already Kannada → rewrite, unchanged [holdout]"
+"52","Kanglish","WhatsApp","","neevu heliddu sari ide neenu accept maadidini","insert","","last","ನೀವು ಹೇಳಿದ್ದು ಸರಿ ಇದೆ. ನಾನು accept ಮಾಡಿದ್ದೇನೆ.","","Kanglish acceptance message [review]"
+"53","Kanglish","WhatsApp","ನಾಳೆ ಭೇಟಿಯಾಗೋಣ.","kannada alli translate madi","rewrite","","last","ನಾಳೆ ಭೇಟಿಯಾಗೋಣ.","","trap: box already in Kannada; spoken requests translate to Kannada — no change needed"
+"54","Hinglish","SMS","","kal office jaana hai you come na translate to english","insert","","last","I have to go to the office tomorrow. You come too, ok?","","speech + translate command -> English; command dropped [judge]"
+"55","Hinglish","SMS","","report bhejo jaldi boss wait kar raha hai translate to english","insert","","last","Send the report quickly. The boss is waiting.","","speech + translate command -> English; command dropped [judge]"
+"56","Hinglish","Telegram","","yaar so basically kya hua hai kya usne bola tha ki haan kar deta hoon","insert","","last","Yaar, kya usne bola tha ki haan kar deta hoon?","","Hinglish filler removal (so basically kya hua hai)"
+"57","Hinglish","SMS","","pehle gym jaana hai phir office ke liye leave karna hai translate to english","insert","","last","First I have to go to the gym, then leave for the office.","","speech + translate command -> English; command dropped [judge] [holdout]"
+"58","Hinglish","WhatsApp","","Hindi mein bolna chahta hoon par English zyada comfortable hai","insert","","last","Hindi mein bolna chahta hoon par English zyada comfortable hai.","","trap: mentions Hindi casually — content not translate command"
+"59","Hinglish","LinkedIn","यार, कल मिलते हैं।","make it more polite","rewrite","","last","यार, कल ज़रूर मिलते हैं.","","edit: make polite in Hinglish [review] [judge]"
+"60","Hinglish","Gmail","","dear team please note ki aaj ki meeting cancel ho gayi hai we will reschedule it","insert","","last","Dear Team,
+
+Please note ki aaj ki meeting cancel ho gayi hai. We will reschedule it.","","Hinglish email"
+"61","Tanglish","Telegram","","naan late aaguvein so dinner start panni kodunga","insert","","last","நான் late ஆகுவேன், so dinner start பண்ணி கொடுங்க.","","Tanglish [review]"
+"62","Tenglish","SMS","","raavi ki cheppandi repu meeting undi ten am ki","insert","","last","రవికి చెప్పండి — రేపు meeting ఉంది 10 AM కి.","","Tenglish SMS reminder; naale->repu fix, ten->10"
+"63","Romanized-Kannada","WhatsApp","","naanu ivattu late aagi bartini oota maadi bidi","insert","","last","ನಾನು ಇವತ್ತು ಲೇಟ್ ಆಗಿ ಬರ್ತೀನಿ. ಊಟ ಮಾಡಿ ಬಿಡಿ.","","romanized Kannada → Kannada script (matches spark prompt example)"
+"64","Romanized-Kannada","WhatsApp","","nange heliddu sari ide adre nanu try madthini translate to english","insert","","last","I will be late. Please start dinner without me.","","speech + translate command -> English; command dropped [judge]"
+"65","Romanized-Kannada","SMS","","naale market hogona samaan tegobekaagide","insert","","last","ನಾಳೆ market ಹೋಗೋಣ. ಸಾಮಾನ್ ತೆಗೋಬೇಕಾಗಿದೆ.","","romanized Kannada [holdout]"
+"66","Romanized-Kannada","WhatsApp","","nange hogu beda antha helbittu hoguthare avaru","insert","","last","ನಂಗೆ ಹೋಗು ಬೇಡ ಅಂತ ಹೇಳ್ಬಿಟ್ಟು ಹೋಗುತ್ತಾರೆ ಅವರು.","","romanized Kannada complaint"
+"67","Romanized-Hindi","SMS","","kal subah paanch baje uthna hai flight hai","insert","","last","कल सुबह पाँच बजे उठना है. Flight है.","","romanized Hindi → Devanagari"
+"68","Romanized-Hindi","SMS","","bhai kahan hai tu bahut dera ho gaya","insert","","last","Bhai, kahan hai tu? Bahut der ho gayi.","","romanized Hindi cleanup [holdout]"
+"69","Romanized-Hindi","Notes","","aaj ka plan pehle chai phir gym phir office","insert","","last","आज का plan:
+1. Chai
+2. Gym
+3. Office","","romanized Hindi list"
+"70","Romanized-Hindi","SMS","","kal aana theek hai lekin time confirm karo","insert","","last","कल आना ठीक है, लेकिन time confirm करो.","","romanized Hindi"
+"71","English","Telegram","","convert this to English","insert","","last","Convert this to English.","","trap: ""convert this to English"" with EMPTY box — no content to translate → plain insert"
+"72","Kannada","WhatsApp","ನಾನು ಸ್ವಲ್ಪ ತಡ ಮಾಡಿ ಬರ್ತೀನಿ.","make it shorter","rewrite","","last","ನಾನು ತಡ ಮಾಡ್ತೀನಿ.","","edit: shorten Kannada [review] [judge]"
+"73","English","WhatsApp","","um uh","insert","","last","","","only filler, nothing to insert"
+"74","English","WhatsApp","","  ","insert","","last","","","whitespace-only → empty_speech fallback; expected_text blank"
+"75","English","Gmail","","fix grammar","insert","","last","Fix grammar.","","edit command with empty box → insert of spoken as-is (action_service fallback) [holdout]"
+"76","English","Telegram","","the event is on saturday saturday the fourteenth","insert","","last","The event is on Saturday, the 14th.","","repetition + number"
+"77","English","Notes","","address is number forty two second cross third main jp nagar bangalore five six zero zero seven eight","insert","","last","Address: 42, 2nd Cross, 3rd Main, JP Nagar, Bangalore – 560078.","","address formatting + number"
+"78","English","SMS","","the total amount is one lakh fifty thousand rupees","insert","","last","The total amount is ₹1,50,000.","","Indian number system (lakh)"
+"79","English","Gmail","","dear preethi comma new line i hope you are doing well period new line looking forward to hearing from you period","insert","","last","Dear Preethi,
+
+I hope you are doing well.
+
+Looking forward to hearing from you.","","spoken punctuation: comma period new line"
+"80","English","SMS","","can you call me at nine thirty am question mark","insert","","last","Can you call me at 9:30 AM?","","spoken punctuation: question mark [holdout]"
+"81","English","Notes","","point one finish the design doc point two review PRs point three send status update","insert","","last","1. Finish the design doc
+2. Review PRs
+3. Send status update","","numbered list via point one/two/three"
+"82","English","LinkedIn","Hi Anil, I will reach home by 8 PM. Don't wait for me.","delete the last sentence","rewrite","","last","Hi Anil, I will reach home by 8 PM.","","edit: delete last sentence [judge]"
+"83","English","LinkedIn","Please send the report urgently.","make it more professional","rewrite","","last","Please send the report at your earliest convenience.","","edit: professional rewrite [judge]"
+"84","English","Telegram","Meeting cancelled.","expand this a bit","rewrite","","last","The meeting has been cancelled. Please await further notice.","","edit: expand short text [judge]"
+"85","English","Telegram","","scratch that i mean send the email tomorrow not today","insert","","last","Send the email tomorrow, not today.","","self-correction via ""scratch that"" [holdout]"
+"86","English","SMS","","the temperature today is thirty eight point five degrees celsius","insert","","last","The temperature today is 38.5°C.","","decimal + unit"
+"87","English","Instagram","","hey good morning hope you have a nice day exclamation mark and happy kannada rajyotsava","insert","","last","Hey! Good morning! Hope you have a nice day! And happy Kannada Rajyotsava!","","trap: mentions a language casually - content, not a command"
+"88","English","Telegram","","i speak kannada but typing in english is easier","insert","","last","I speak Kannada, but typing in English is easier.","","trap: mentions Kannada casually → content, not translate command"
+"89","English","WhatsApp","I'll be there by 7.","change seven to eight","rewrite","","last","I'll be there by 8.","","edit: change number word"
+"90","English","Notes","Ingredients: salt, oil, tomatoes.","add sugar to the list","rewrite","","last","Ingredients: salt, oil, tomatoes, sugar.","","edit: add item [holdout]"
+"91","English","WhatsApp","","new line","insert","","last","
+","","spoken ""new line"" → line break"
+"92","English","Telegram","Dear Meena,
+
+I will be out of office from Monday to Friday.
+
+Regards,
+Suresh","translate to hindi","rewrite","","last","प्रिय मीना,
+
+मैं सोमवार से शुक्रवार तक कार्यालय से बाहर रहूंगा.
+
+सादर,
+सुरेश","","edit: EN→HI full email translation [judge]"
+"93","Kannada","Notes","","ಮೊದಲನೆ ಹಾಲು ತರಬೇಕು ಎರಡನೆ ತರಕಾರಿ ಮೂರನೆ ಬ್ರೆಡ್ ನಾಲ್ಕನೆ ಮೊಟ್ಟೆ","insert","","last","1. ಹಾಲು ತರಬೇಕು
+2. ತರಕಾರಿ
+3. ಬ್ರೆಡ್
+4. ಮೊಟ್ಟೆ","","Kannada numbered list [review]"
+"94","Romanized-Hindi","Telegram","","aaj bahut thanda hai na yaar","insert","","last","Aaj bahut thanda hai na, yaar?","","Hinglish casual question [judge]"
+"95","Hinglish","WhatsApp","","mujhe translate karna hai apni baat","insert","","last","Mujhe translate karna hai apni baat.","","trap: ""mujhe translate karna hai"" is content — no box, no target"
+"96","Kanglish","WhatsApp","","neevu heliddu sari illa adre naan try madthini","insert","","last","ನೀವು ಹೇಳಿದ್ದು ಸರಿ ಇಲ್ಲ, ಆದರೆ ನಾನು try ಮಾಡ್ತೀನಿ.","","Kanglish disagreement [review] [judge]"
+"97","English","WhatsApp","Balance: ₹5,000.","change five thousand to ten thousand","rewrite","","last","Balance: ₹10,000.","","edit: money change"
+"98","English","WhatsApp","Meeting at 3 PM.","change three pm to four pm","rewrite","","last","Meeting at 4 PM.","","edit: time change"
+"99","English","Instagram","","hey bro what up we can catch the hindi movie later","insert","","last","Hey bro, what's up? We can catch the Hindi movie later.","","trap: mentions a language casually - content, not a command [holdout]"
+"100","Hinglish","WhatsApp","","aajka weather kya hai translate it to english","insert","","last","What is today's weather?","","speech + translate command → Hinglish translated to English; command dropped [judge] [holdout]"
+"101","Kanglish","WhatsApp","","office ki hoguthini late agide so please dont wait for me translate to english","insert","","last","I am going to the office. I am late, so please don't wait for me.","","speech + translate command -> English; command dropped [judge]"
+"102","English","Instagram","","the event starts at six thirty pm sharp dont be late","insert","","last","The event starts at 6:30 PM sharp. Don't be late.","","time + contraction"
+"103","English","Gmail","","dear ananya comma new line i am writing to inform you that your order number one two three four five has been shipped period it will reach you within three to five business days period new line regards comma new line suresh","insert","","last","Dear Ananya,
+
+I am writing to inform you that your order #12345 has been shipped. It will reach you within 3–5 business days.
+
+Regards,
+Suresh","","spoken email with spoken punctuation + order number"
+"104","English","Notes","","items to buy one apple two three mangoes four litre milk five pack bread","insert","","last","Items to buy:
+1. Apple
+2. 3 mangoes
+3. 4-litre milk
+4. Pack of bread","","list with quantities"
+"105","English","Telegram","","the word translate means to convert from one language to another","insert","","last","The word 'translate' means to convert from one language to another.","","trap: sentence about the word ""translate"" is content"
+"106","English","LinkedIn","I am a software engineer with 5 years of experience.","fix grammar and make it more professional","rewrite","","last","I am a software engineer with 5 years of experience.","","edit: already correct — no change [holdout]"
+"107","English","Telegram","","a a a actually the meeting is tomorrow not today","insert","","last","Actually, the meeting is tomorrow, not today.","","stuttering + self-correction"
+"108","Romanized-Hindi","SMS","","bhai wo movie dekhne jaayenge kya","insert","","last","Bhai, wo movie dekhne jaayenge kya?","","Hindi question"
+"109","Romanized-Hindi","Notes","","aaj kaam karna hai kal chhutti hai","insert","","last","Aaj kaam karna hai, kal chhutti hai.","","Hindi notes [holdout]"
+"110","Hindi","Gmail","","आदरणीय महोदय मैं आज अपना निवेदन प्रस्तुत करना चाहता हूं कृपया इसपर विचार करें","insert","","last","आदरणीय महोदय,
+
+मैं आज अपना निवेदन प्रस्तुत करना चाहता हूँ. कृपया इस पर विचार करें.","","Hindi formal email [review] [judge] [holdout]"
+"111","Kannada","WhatsApp","","ನೀನ್ ಹೋಗ್ ಬೇಡ ಅಂದ್ರೆ ನಾನ್ ಹೋಗಲ್ಲ","insert","","last","ನೀನ್ ಹೋಗ್ ಬೇಡ ಅಂದ್ರೆ ನಾನ್ ಹೋಗಲ್ಲ.","","Kannada casual [review]"
+"112","English","Telegram","Hi Anil,","i will be late today please dont wait for dinner","insert","","last","I will be late today, please don't wait for dinner.","","continuation with comma at end of box"
+"113","English","Gmail","Dear Meena,
+
+I hope you're well.","i wanted to follow up on the project status update","insert","","last","I wanted to follow up on the project status update.","","continuation: box ends mid-email body"
+"114","English","SMS","Let's meet on Friday.","change friday to saturday","rewrite","","last","Let's meet on Saturday.","","edit: day change"
+"115","English","Notes","","the patient meera sharma fake name is thirty two years old with diabetes and hypertension her last appointment was on fifteenth march","insert","","last","The patient, Meera Sharma (fake name), is 32 years old with diabetes and hypertension. Her last appointment was on 15th March.","","medical note with fake data + number conversion [holdout]"
+"116","English","Telegram","","bro you know what bro bro i think bro we should go bro","insert","","last","Bro, I think we should go.","","extreme filler/repeated word removal"
+"117","Other","WhatsApp","","amigo como estas esperaba que todo este bien contigo","insert","","last","¿Cómo estás, amigo? Esperaba que todo esté bien contigo.","","Spanish cleanup [review]; notes: Spanish"
+"118","Other","WhatsApp","","merhaba nasılsın seni görmek istiyorum","insert","","last","Merhaba, nasılsın? Seni görmek istiyorum.","","Turkish cleanup [review]; notes: Turkish"
+"119","Other","WhatsApp","","আমার সাথা কথা বলুন please যদি সম্পর্শ করতে পারেন","insert","","last","আমার সাথে কথা বলুন, please. যদি সম্পর্ক করতে পারেন.","","Bengali cleanup [review]; notes: Bengali [holdout]"
+"120","Other","WhatsApp","","namaskar mee kasa ahat majhyashi bola please","insert","","last","नमस्कार, मी कसे आहात? माझ्याशी बोला, please.","","Marathi cleanup [review]; notes: Marathi"
+"121","Other","WhatsApp","","sugamaa eppadi irukka romba naalagitu paakale","insert","","last","சுகமா? எப்படி இருக்க? ரொம்ப நாளாகி பாகலை.","","Tamil dialect cleanup [review]; notes: Tamil dialect"
+"122","English","SMS","","HELLO HOW ARE YOU","insert","","last","Hello, how are you?","","all-caps STT output cleanup"
+"123","English","Telegram","","the meeting starts at nine am on the second of december two thousand twenty six","insert","","last","The meeting starts at 9 AM on 2nd December 2026.","","date + year + time"
+"124","English","Gmail","","this is to inform you that the said invoice number A B C one two three four has been processed and payment has been initiated kindly allow three to five business days for the amount to reflect","insert","","last","This is to inform you that invoice number ABC1234 has been processed and payment has been initiated. Kindly allow 3–5 business days for the amount to reflect.","","invoice + number formatting"
+"125","Kanglish","Telegram","","naale naale baro adbeda neenu","insert","","last","ನಾಳೆ ಬರೋ ಅಡ್ಬೇಡ ನೀನು.","","Kanglish repeated naale removed [review] [holdout]"
+"126","English","LinkedIn","Hi, I'm Suresh.","make this formal","rewrite","","last","Hello, I am Suresh.","","edit: casual→formal [judge] [holdout]"
+"127","Hinglish","Telegram","","yaar I am feeling so thaka hua today aaj bhi office ka kaam hai","insert","","last","Yaar, I am feeling so थका हुआ today. आज भी office का kaam hai.","","Hinglish mixed [review]"
+"128","Kanglish","Notes","","ivattina plan ondaneyaagi market hogi rendu coffee beans thagoni mooraneyaagi report finish madi","insert","","last","ಇವತ್ತಿನ plan:
+1. Market ಹೋಗಿ
+2. Coffee beans ತಗೋಂಡು
+3. Report finish ಮಾಡಿ","","Kanglish list [review]"
+"129","English","WhatsApp","","ok so the amount owed by ajay gupta fake name is fifteen thousand two hundred and fifty rupees","insert","","last","The amount owed by Ajay Gupta (fake name) is ₹15,250.","","financial with fake name + INR formatting"
+"130","English","WhatsApp","","the patient is prescribed tablet paracetamol five hundred milligram twice daily for three days","insert","","last","The patient is prescribed Tablet Paracetamol 500 mg twice daily for 3 days.","","medical prescription format (fake drug)"
+"131","Kannada","WhatsApp","ಮನೆಗೆ ಬಾ, ಊಟ ಮಾಡೋಣ.","make it shorter","rewrite","","last","ಮನೆಗೆ ಬಾ.","","edit: shorten Kannada [review] [judge]"
+"132","Kannada","WhatsApp","","ಏನು ಮಾಡ್ತಿಯಾ ಇವತ್ತು hindi movie ನೋಡೋಣ","insert","","last","ಏನು ಮಾಡ್ತಿಯಾ ಇವತ್ತು? Hindi movie ನೋಡೋಣ!","","trap: mentions a language casually - content, not a command"
+"133","English","WhatsApp","","i have lived in bangalore for fifteen years but my kannada is still very bad","insert","","last","I have lived in Bangalore for 15 years, but my Kannada is still very bad.","","trap: mentions a language casually - content, not a command"
+"134","English","WhatsApp","","hey priya hope you are well i know its been long since we have spoken but i really wanted to reach out translate this to hindi","insert","","last","हे प्रिया, उम्मीद है तुम ठीक हो। मुझे पता है बहुत दिन हो गए हैं बात किए, लेकिन मैं सच में तुमसे बात करना चाहता था.","","EN→HI translate in speech with empty box [judge]"
+"135","Tanglish","Telegram","","iniku exam iruku tamil exam easy irukum neraya padikanum","insert","","last","இன்னிக்கு exam இருக்கு. Tamil exam easy இருக்கும். நிறைய படிக்கணும்.","","trap: mentions a language casually - content, not a command"
+"136","Tenglish","WhatsApp","","naaku okka vishayam cheppali neeru teesukuraa please translate to english","insert","","last","I have something to tell you. Please bring water.","","speech + translate command -> English; command dropped [judge]"
+"137","Romanized-Kannada","WhatsApp","","neenu hogi baro illa andre naan hogalla idu nange mukhyavaagide nanage hindi baralla","insert","","last","ನೀನು ಹೋಗಿ ಬರೋ ಇಲ್ಲಾ ಅಂದ್ರೆ ನಾನ್ ಹೋಗಲ್ಲ. ಇದು ನನಗೆ ಮುಖ್ಯವಾಗಿದೆ. ನನಗೆ Hindi ಬರಲ್ಲ.","","trap: mentions a language casually - content, not a command"
+"138","Kannada","WhatsApp","","ಅಲ್ಲಿ ಹೋಗಬೇಡ ದಯವಿಟ್ಟು","insert","","last","ಅಲ್ಲಿ ಹೋಗಬೇಡ, ದಯವಿಟ್ಟು.","","Kannada polite request [review]"
+"139","English","SMS","Meeting at 5 PM. Don't be late.","change don't be late to please be on time","rewrite","","last","Meeting at 5 PM. Please be on time.","","edit: phrase replacement [holdout]"
+"140","English","Telegram","","i speak in hindi so this is in hindi","insert","","last","I speak in Hindi, so this is in Hindi.","","trap: mentions Hindi in conversational context — content not command"
+"141","Tamil","WhatsApp","","யென்ன பண்றே","insert","","last","யென்ன பண்றே?","","Tamil casual question [review]"
+"142","Telugu","WhatsApp","","ఎలా ఉన్నారు","insert","","last","ఎలా ఉన్నారు?","","Telugu greeting [review]"
+"143","Kanglish","Instagram","","yaake baralilla neenu weekend ge kannada movie nodona","insert","","last","ಯಾಕೆ ಬರಲಿಲ್ಲ ನೀನು? Weekend-ಗೆ ಕನ್ನಡ movie ನೋಡೋಣ!","","trap: mentions a language casually - content, not a command"
+"144","Romanized-Hindi","SMS","","kal raat baarish ho sakti hai chhata lekar jaana","insert","","last","कल रात बारिश हो सकती है. छाता लेकर जाना.","","Hindi weather advisory"
+"145","Kanglish","WhatsApp","","neenu office ge hogidiya kannada meeting idiya","insert","","last","నೀನು office-ಗೆ ಹೋಗಿದ್ಯಾ? Kannada meeting ಇದ್ಯಾ?","","trap: mentions a language casually - content, not a command"
+"146","English","Notes","","ingredients for tomato soup one two tomatoes two one onion three two tablespoons of butter four salt and pepper to taste five two cups of water translate to english","insert","","last","Dude, I am feeling so tired today. There is office work today as well.","","speech + translate command -> English; command dropped [judge]"
+"147","Hinglish","WhatsApp","","bhai aaj bahut thaka hoon rest karunga hindi movie kal dekhenge","insert","","last","Bhai, aaj bahut thaka hoon. Rest karunga. Hindi movie kal dekhenge!","","trap: mentions a language casually - content, not a command"
+"148","English","SMS","","the package will be delivered between nine and eleven in the morning on the twelfth of december two thousand twenty six","insert","","last","The package will be delivered between 9 and 11 AM on 12th December 2026.","","date + time + year [judge]"
+"149","Kanglish","Instagram","","office late aagide really sorry","insert","","last","Office late ಆಗಿದೆ. Really sorry.","","Kanglish apology variant 2"
+"150","English","Instagram","","i will be there at five in the evening or maybe six the hindi class ends at five","insert","","last","I will be there at 5 in the evening, or maybe 6. The Hindi class ends at 5.","","trap: mentions a language casually - content, not a command"
+"151","Tanglish","Instagram","","என்ன da life","insert","","last","என்ன da life?","","Tamil casual expression [review]"
+"152","English","WhatsApp","","the salary is seventy five thousand rupees per month","insert","","last","The salary is ₹75,000 per month.","","Indian salary format [holdout]"
+"153","English","WhatsApp","Hi Team,
+
+Sales figures for Q3 are as follows:
+1. Region A: ₹50 lakh
+2. Region B: ₹30 lakh","add region c forty lakh to the list","rewrite","","last","Hi Team,
+
+Sales figures for Q3 are as follows:
+1. Region A: ₹50 lakh
+2. Region B: ₹30 lakh
+3. Region C: ₹40 lakh","","edit: add item to existing list"
+"154","Kannada","Instagram","","ಹೆಳ್ತಿರಾ ಎಲ್ಲಾ okay ಆಗಿದೆ","insert","","last","ಹೇಳ್ತೀರಾ? ಎಲ್ಲಾ okay ಆಗಿದೆ.","","Kannada check-in [review]"
+"155","English","WhatsApp","It's sunny today.","in kannada","rewrite","","last","ಇಂದು ಬಿಸಿಲಾಗಿದೆ.","","edit: free-form translate command ""in kannada"" [judge]"
+"156","English","Telegram","","the word translate is quite useful in multilingual countries","insert","","last","The word 'translate' is quite useful in multilingual countries.","","trap: about the word ""translate"" — content [judge]"
+"157","English","LinkedIn","Note: meet Sunil at 4 PM.","change four pm to five pm and change sunil to sachin","rewrite","","last","Note: meet Sachin at 5 PM.","","edit: two changes"
+"158","English","LinkedIn","Sorry I was late.","make it more apologetic","rewrite","","last","I sincerely apologize for being late.","","edit: intensify apology [judge] [holdout]"
+"159","Tanglish","WhatsApp","","நீங்க சொல்றது correct யா தமிழில் சொல்லுங்கள்","insert","","last","நீங்க சொல்றது correct-யா? தமிழில் சொல்லுங்கள்!","","trap: mentions a language casually - content, not a command"
+"160","Kanglish","WhatsApp","","ivatthu nange heliddu sari illa andre naan hogalla","insert","","last","ಇವತ್ತು ನನಗೆ ಹೇಳಿದ್ದು ಸರಿ ಇಲ್ಲ, ಅಂದ್ರೆ ನಾನ್ ಹೋಗಲ್ಲ.","","Kanglish complaint long [review] [holdout]"
+"161","Kanglish","Instagram","","illi banni please five minutes wait madi","insert","","last","ಇಲ್ಲಿ ಬನ್ನಿ please. Five minutes wait ಮಾಡಿ.","","Kanglish invitation [review]"
+"162","Romanized-Kannada","WhatsApp","","nange hesru kavya antha neevu helidre naanu kavya anta helolla","insert","","last","ನನಗೆ ಹೆಸರು ಕಾವ್ಯ ಅಂತ. ನೀವು ಹೇಳಿದ್ರೆ ನಾನು ಕಾವ್ಯ ಅಂತ ಹೇಳೋಲ್ಲ.","","romanized Kannada name discussion"
+"163","Kannada","Instagram","","ಹೇಗಿದ್ದೀರಾ ನಿನ್ನೆ ಫೋನ್ ಮಾಡಿದೆ ಆದರೆ ಸಿಗಲಿಲ್ಲ","insert","","last","ಹೇಗಿದ್ದೀರಾ? ನಿನ್ನೆ ಫೋನ್ ಮಾಡಿದೆ, ಆದರೆ ಸಿಗಲಿಲ್ಲ.","","Kannada question + explanation [review]"
+"164","Kannada","SMS","","ನಾಳೆ ಆಸ್ಪತ್ರೆ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಮರೆಯಬೇಡ ಬೆಳಿಗ್ಗೆ ಹತ್ತು ಗಂಟೆಗೆ","insert","","last","ನಾಳೆ ಆಸ್ಪತ್ರೆ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಮರೆಯಬೇಡ — ಬೆಳಿಗ್ಗೆ 10 ಗಂಟೆಗೆ.","","Kannada reminder with time [review]"
+"165","Kannada","WhatsApp","","ಅಂದ್ರೆ ಅಂದ್ರೆ ಅಂದ್ರೆ ನಾಳೆ ಭೇಟಿ ಆಗೋಣ","insert","","last","ನಾಳೆ ಭೇಟಿ ಆಗೋಣ.","","Kannada stammer removal (ಅಂದ್ರೆ repeated) [review] [holdout]"
+"166","Kannada","Gmail","","ಪ್ರಿಯ ಸರ್ ನಾನು ಇಂದು ಬರಲು ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ ಅನಾರೋಗ್ಯ ಕಾರಣದಿಂದ ದಯವಿಟ್ಟು ಅನುಮತಿ ನೀಡಿ","insert","","last","ಪ್ರಿಯ ಸರ್,
+
+ನಾನು ಇಂದು ಬರಲು ಸಾಧ್ಯವಾಗುವುದಿಲ್ಲ — ಅನಾರೋಗ್ಯ ಕಾರಣದಿಂದ. ದಯವಿಟ್ಟು ಅನುಮತಿ ನೀಡಿ.","","Kannada leave email; Gmail format [review]"
+"167","Kannada","Notes","","ಅಂಗಡಿಯಿಂದ ತರಬೇಕಾದ ಸಾಮಾನು ಒಂದನೆ ಅಕ್ಕಿ ಎರಡನೆ ಬೇಳೆ ಮೂರನೆ ಎಣ್ಣೆ ನಾಲ್ಕನೆ ಸಾಬೂನು","insert","","last","ಅಂಗಡಿಯಿಂದ ತರಬೇಕಾದ ಸಾಮಾನು:
+1. ಅಕ್ಕಿ
+2. ಬೇಳೆ
+3. ಎಣ್ಣೆ
+4. ಸಾಬೂನು","","Kannada numbered list [review]"
+"168","Kannada","WhatsApp","ನನಗೆ ಮೀಟಿಂಗ್ ಇದೆ ಆದ್ದರಿಂದ ನಾನು ತಡವಾಗಿ ಬರುತ್ತೇನೆ ದಯವಿಟ್ಟು ಊಟ ಮಾಡಿ ಬಿಡಿ.","make it shorter","rewrite","","last","ಮೀಟಿಂಗ್ ಇದೆ, ತಡ ಆಗ್ತೀನಿ. ಊಟ ಮಾಡಿ ಬಿಡಿ.","","edit: shorten Kannada message [review] [judge]"
+"169","Kannada","WhatsApp","ನಾನು ಮನೆಗೆ ಬರಲು ತಡ ಆಗುತ್ತದೆ.","translate to english","rewrite","","last","I will be late to come home.","I will be late getting home.","edit: KN→EN translation [judge]"
+"170","Kannada","WhatsApp","ರಾಮ ನಾಳೆ ಬರ್ತಾರೆ.","ರಾಮ ಅನ್ನೋ ಬದಲು ಶ್ಯಾಮ ಅನ್ನು","rewrite","","last","ಶ್ಯಾಮ ನಾಳೆ ಬರ್ತಾರೆ.","","edit: change name in Kannada [review] [holdout]"
+"171","Kannada","WhatsApp","","ನಾನು ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ ಆದರೆ ಇಂಗ್ಲಿಷ್ ಟೈಪ್ ಮಾಡುವುದು ಸುಲಭ","insert","","last","ನಾನು ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ, ಆದರೆ ಇಂಗ್ಲಿಷ್ ಟೈಪ್ ಮಾಡುವುದು ಸುಲಭ.","","trap: mentions Kannada casually; content not command"
+"172","Kannada","WhatsApp","","ನಾಳೆ ಭೇಟಿ ಆಗೋಣ ಅಂದ್ರೆ ನಾಡಿದ್ದು ಭೇಟಿ ಆಗೋಣ","insert","","last","ನಾಡಿದ್ದು ಭೇಟಿ ಆಗೋಣ.","","Kannada self-correction (ನಾಳೆ → ನಾಡಿದ್ದು) [review]"
+"173","Kannada","Gmail","","ಪ್ರಿಯ ರಾಜು ಅವರೇ ನಾನು ನಿನ್ನೆ ನಿಮ್ಮ ಅರ್ಜಿ ಸ್ವೀಕರಿಸಿದ್ದೇನೆ ಮೂರರಿಂದ ಐದು ದಿನಗಳಲ್ಲಿ ಉತ್ತರಿಸುತ್ತೇನೆ ಧನ್ಯವಾದಗಳು","insert","","last","ಪ್ರಿಯ ರಾಜು ಅವರೇ,
+
+ನಾನು ನಿನ್ನೆ ನಿಮ್ಮ ಅರ್ಜಿ ಸ್ವೀಕರಿಸಿದ್ದೇನೆ. 3–5 ದಿನಗಳಲ್ಲಿ ಉತ್ತರಿಸುತ್ತೇನೆ.
+
+ಧನ್ಯವಾದಗಳು","","Kannada formal email; Gmail format [review]"
+"174","Kannada","WhatsApp","ನಮಸ್ಕಾರ ರಾಹುಲ್,","ನೀವು ಕಳುಹಿಸಿದ ಡಾಕ್ಯುಮೆಂಟ್ ನೋಡಿದೆ ಮುಂದಿನ ವಾರ ಮಾತನಾಡೋಣ","insert","","last","ನೀವು ಕಳುಹಿಸಿದ ಡಾಕ್ಯುಮೆಂಟ್ ನೋಡಿದೆ. ಮುಂದಿನ ವಾರ ಮಾತನಾಡೋಣ.","","Kannada continuation after greeting [review]"
+"175","Kannada","Telegram","","ಎಲ್ಲಿದ್ದೀಯಾ ಊಟ ಮಾಡಿದ್ಯಾ","insert","","last","ಎಲ್ಲಿದ್ದೀಯಾ? ಊಟ ಮಾಡಿದ್ಯಾ?","","Kannada casual check-in; Telegram [review] [holdout]"
+"176","Kannada","Instagram","","ಹೊಸ ಪ್ರಯಾಣ ಶುರುವಾಯಿತು ನಮ್ಮ ಹೊಸ ಕಛೇರಿ ತೆರೆಯಿತು ಬೆಂಗಳೂರಿನಲ್ಲಿ","insert","","last","ಹೊಸ ಪ್ರಯಾಣ ಶುರುವಾಯಿತು! ನಮ್ಮ ಹೊಸ ಕಛೇರಿ ಬೆಂಗಳೂರಿನಲ್ಲಿ ತೆರೆಯಿತು.","","Kannada Instagram caption [review]"
+"177","Kannada","WhatsApp","ನಾಳೆ ರಜೆ ಇದೆ.","ಹಿಂದಿ ಭಾಷೆಗೆ ಅನುವಾದಿಸಿ","rewrite","","last","कल छुट्टी है.","","edit: KN→HI translate [review] [judge]"
+"178","Kanglish","Instagram","","morning ge office late agide so please aaj meeting reschedule madi","insert","","last","Morning ಗೆ office late ಆಗಿದೆ, so please aaj meeting reschedule ಮಾಡಿ.","","Kanglish morning message [review]"
+"179","Kanglish","Telegram","Report ready aagithe.","idu submit maadbittu illi baa","insert","","last","ಇದು submit ಮಾಡ್ಬಿಟ್ಟು ಇಲ್ಲಿ ಬಾ.","","Kanglish continuation with box [review]"
+"180","Kanglish","Gmail","","dear sir neevu review madidakke thanks adre nange konde doubt ide please clarify maadi","insert","","last","Dear Sir,
+
+Neevu review ಮಾಡಿದಕ್ಕೆ thanks. ಆದರೆ ನನಗೆ ಒಂದು doubt ಇದೆ — please clarify ಮಾಡಿ.","","Kanglish email [review]"
+"181","Kanglish","Instagram","","yella okay aagithe ticket book maadbitte so dont worry","insert","","last","ಎಲ್ಲಾ okay ಆಗಿದೆ. Ticket book ಮಾಡ್ಬಿಟ್ಟೆ, so don't worry.","","Kanglish reassurance [review] [holdout]"
+"182","Kanglish","Notes","","ivattina todo ondaneyaagi email reply maadabeku rendaneyaagi report finish maadabeku mooraneyaagi call maadabeku priya ge","insert","","last","ಇವತ್ತಿನ todo:
+1. Email reply ಮಾಡಬೇಕು
+2. Report finish ಮಾಡಬೇಕು
+3. Priya ಗೆ call ಮಾಡಬೇಕು","","Kanglish Notes list [review]"
+"183","Kanglish","WhatsApp","Please send the file by tomorrow.","idu kannada alli madi","rewrite","","last","ದಯವಿಟ್ಟು ನಾಳೆ ಒಳಗೆ file ಕಳುಹಿಸಿ.","","Kanglish edit: translate sentence to Kannada [review] [judge]"
+"184","Kanglish","WhatsApp","Meeting naale beLigge haththu gantege ide.","make it shorter","rewrite","","last","Meeting ನಾಳೆ 10 ಗಂಟೆಗೆ.","","Kanglish edit: shorten [review] [judge]"
+"185","Kanglish","WhatsApp","","nanu translate madthini antha heLidde adre time illa aagithe","insert","","last","ನಾನು translate ಮಾಡ್ತೀನಿ ಅಂತ ಹೇಳಿದ್ದೆ, ಆದರೆ time ಇಲ್ಲ ಆಗಿದೆ.","","trap: ""translate"" mentioned as plan in dictation; content not command"
+"186","Kanglish","Instagram","","neevu heliddu sari ideyo adro nanu try madthini anyway","insert","","last","ನೀವು ಹೇಳಿದ್ದು ಸರಿ ಇದೆಯೋ, ಆದರೂ ನಾನು try ಮಾಡ್ತೀನಿ. Anyway.","","Kanglish: uncertainty + anyway [review] [holdout]"
+"187","Kanglish","LinkedIn","","nanu naale product launch maadthiddeevi pleased to share this with everyone","insert","","last","ನಾನು ನಾಳೆ product launch ಮಾಡ್ತಿದ್ದೇವಿ. Pleased to share this with everyone!","","Kanglish LinkedIn announcement [review]"
+"188","Kanglish","WhatsApp","","ninna ninna ninna barteeni andre barteeni andre ee saari baralee illa","insert","","last","ನಿನ್ನ ನಿನ್ನ... ಈ ಸಾರಿ ಬರ್ತೀನಿ. ಆದರೆ ಬರ್ತೀನಿ ಅಂದ್ರೆ ಬರಲೆ ಇಲ್ಲ.","","Kanglish stammer + self-correction [review]"
+"189","Kanglish","WhatsApp","","nanu translate maadbeku antha hoguthiddini adre net illa","insert","","last","ನಾನು translate ಮಾಡ್ಬೇಕು ಅಂತ ಹೋಗ್ತಿದ್ದೇನಿ, ಆದರೆ net ಇಲ್ಲ.","","trap: ""translate"" as future plan + net complaint; content"
+"190","Kanglish","Telegram","","aa neenu ondu vishaya helthini ree","insert","","last","ನೀನು ಒಂದು ವಿಷಯ ಹೇಳ್ತೀನಿ ರೀ.","","Kanglish: filler aa removed [review]"
+"191","Kanglish","Telegram","","group ge add maadbittiddeera please confirm maadi","insert","","last","Group ಗೆ add ಮಾಡ್ಬಿಟ್ಟಿದ್ದೀರಾ? Please confirm ಮಾಡಿ.","","Kanglish Telegram group message [review] [holdout]"
+"192","Kanglish","Notes","","budget alli ondaneyaagi design cost rendaneyaagi testing cost mooraneyaagi marketing cost","insert","","last","Budget:
+1. Design cost
+2. Testing cost
+3. Marketing cost","","Kanglish Notes budget list [review]"
+"193","Kanglish","WhatsApp","Please call me at 5 PM.","idu translate maadi kannada alli","rewrite","","last","ದಯವಿಟ್ಟು ಸಂಜೆ 5 ಗಂಟೆಗೆ call ಮಾಡಿ.","","Kanglish edit: EN→KN translate box [review] [judge]"
+"194","Kanglish","WhatsApp","ನಾಳೆ meeting ಇದೆ, so please send the report by morning.","make it more formal","rewrite","","last","ನಾಳೆ meeting ಇರುವ ಕಾರಣ, ದಯವಿಟ್ಟು report ಅನ್ನು ಬೆಳಿಗ್ಗೆ ಕಳುಹಿಸಿ.","","Kanglish edit: make formal [review] [judge]"
+"195","Kanglish","Instagram","","naave first time Ooty ge hogidivi trip bahala enjoyable aagithe","insert","","last","ನಾವೇ first time Ooty ಗೆ ಹೋಗಿದ್ದೀವಿ — trip ಬಹಳ enjoyable ಆಗಿದೆ!","","Kanglish Instagram trip caption [review]"
+"196","Kanglish","Telegram","","aa um nange heliddu adre nange gotthagilla sorry","insert","","last","ನನಗೆ ಹೇಳಿದ್ದು. ಆದರೆ ನನಗೆ ಗೊತ್ತಾಗಲಿಲ್ಲ, sorry.","","Kanglish: filler aa um removed [review] [holdout]"
+"197","Romanized-Kannada","Instagram","","yaake call madlilla nanage worry aagide","insert","","last","ಯಾಕೆ call ಮಾಡಲಿಲ್ಲ? ನನಗೆ worry ಆಗಿದೆ.","","Romanized-Kannada question"
+"198","Romanized-Kannada","Instagram","","naale morning ele bega baro kaaryakrama ide","insert","","last","ನಾಳೆ morning ಎಲ್ಲ ಬೇಗ ಬರೋ — ಕಾರ್ಯಕ್ರಮ ಇದೆ.","","Romanized-Kannada reminder [holdout]"
+"199","Romanized-Kannada","Notes","","mane kade baro samaan ondaneyaagi haalu rendaneyaagi tarkari mooraneyaagi roti","insert","","last","ಮನೆ ಕಡೆ ಬರೋ ಸಾಮಾನ್:
+1. ಹಾಲು
+2. ತರಕಾರಿ
+3. ರೊಟ್ಟಿ","","Romanized-Kannada shopping list"
+"200","Romanized-Kannada","WhatsApp","","nanu naale office ge hogalla chhutti tegedukottiddeeni","insert","","last","ನಾನು ನಾಳೆ office ಗೆ ಹೋಗಲ್ಲ. ಛುಟ್ಟಿ ತೆಗೆದುಕೊಂಡಿದ್ದೇನಿ.","","Romanized-Kannada leave info"
+"201","Romanized-Kannada","WhatsApp","","ninna maduve yella sari aagithe na helidre santhosha aagthide","insert","","last","ನಿನ್ನ ಮದುವೆ ಎಲ್ಲಾ ಸರಿ ಆಗಿದೆ ನಾ? ಹೇಳಿದ್ರೆ ಸಂತೋಷ ಆಗ್ತಿದೆ.","","Romanized-Kannada well-wishing"
+"202","Romanized-Kannada","Gmail","","priya madam nimma mail nodi aaytu reply maadthiddeeni dayavittu expect maadi","insert","","last","ಪ್ರಿಯ ಮೇಡಮ್,
+
+Nimma mail ನೋಡಿ ಆಯ್ತು. Reply ಮಾಡ್ತಿದ್ದೇನಿ — ದಯವಿಟ್ಟು expect ಮಾಡಿ.","","Romanized-Kannada email [review]"
+"203","Romanized-Kannada","WhatsApp","","avaru heli bittu hodaru nanu yen maadali","insert","","last","ಅವರು ಹೇಳಿ ಬಿಟ್ಟು ಹೋದರು. ನಾನು ಏನ್ ಮಾಡಲಿ?","","Romanized-Kannada complaint [holdout]"
+"204","Romanized-Kannada","WhatsApp","ನಾಳೆ ಭೇಟಿ ಆಗೋಣ.","translate it to hindi maadi","rewrite","","last","कल मिलते हैं.","","Romanized-Kannada command: translate box KN→HI [review] [judge]"
+"205","Romanized-Kannada","WhatsApp","","adenu hellikke itta antha nodru avaru kelilla","insert","","last","ಅದೇನು ಹೇಳ್ಲಿಕ್ಕೆ ಇಟ್ಟ ಅಂತ ನೋಡ್ರು, ಅವರು ಕೇಳಲಿಲ್ಲ.","","Romanized-Kannada complaint multi-sentence"
+"206","Romanized-Kannada","Telegram","","group add madidira please confirm maadi","insert","","last","Group add ಮಾಡಿದಿರಾ? Please confirm ಮಾಡಿ.","","Romanized-Kannada Telegram"
+"207","Romanized-Kannada","WhatsApp","","barteeni andre bayasuttidde adre nanu baralla sorry hindi song hakona","insert","","last","ಇಲ್ಲಿ ಬನ್ನಿ please. Five minutes wait ಮಾಡಿ — Hindi song ಹಾಕೋಣ!","","trap: mentions a language casually - content, not a command"
+"208","Romanized-Kannada","Notes","","appointment ondaneyaagi dentist at nine rendaneyaagi gym at eleven mooraneyaagi lunch at one","insert","","last","1. Dentist — 9 AM
+2. Gym — 11 AM
+3. Lunch — 1 PM","","Romanized-Kannada schedule list [holdout]"
+"209","Hindi","WhatsApp","","कल मैंने तुम्हें बहुत बार फोन किया लेकिन उठाया नहीं hindi में message करो","insert","","last","कल मैंने तुम्हें बहुत बार फोन किया, लेकिन उठाया नहीं. Hindi में message करो.","","trap: mentions a language casually - content, not a command"
+"210","Hindi","SMS","","कल दस बजे डॉक्टर का अपॉइंटमेंट है मत भूलना","insert","","last","कल 10 बजे डॉक्टर का appointment है. मत भूलना.","","Hindi SMS reminder + number [review]"
+"211","Hindi","Gmail","","प्रिय सर मुझे तीन दिन की छुट्टी चाहिए अगले सप्ताह बीमारी के कारण कृपया अनुमति दें","insert","","last","प्रिय सर,
+
+मुझे अगले सप्ताह 3 दिन की छुट्टी चाहिए — बीमारी के कारण. कृपया अनुमति दें.
+
+धन्यवाद","","Hindi leave email; Gmail format [review]"
+"212","Hindi","WhatsApp","रवि कल आएगा।","राम का नाम बदलकर राजेश करो","rewrite","","last","रवि कल आएगा।","","edit: change name not in box → rewrite, unchanged (rule 7)"
+"213","Hindi","Notes","","पहले बाजार जाना है दूसरा रिपोर्ट फिनिश करना है तीसरा श्याम को फोन करना है","insert","","last","1. बाजार जाना है
+2. Report finish करना है
+3. श्याम को फोन करना है","","Hindi Notes list [review] [holdout]"
+"214","Hindi","WhatsApp","कल की मीटिंग कैंसिल हो गई है।","इसे और छोटा करो","rewrite","","last","कल की मीटिंग कैंसिल है.","","edit: shorten Hindi sentence [review] [judge]"
+"215","Hindi","WhatsApp","","मेरा नाम अनिता है मैं मुंबई से हूँ इसे अंग्रेजी में translate करें","insert","","last","My name is Anita. I am from Mumbai.","","Hindi speech + translate command → English; command dropped [judge]"
+"216","Hindi","WhatsApp","","आज बहुत थकान है मन नहीं लग रहा","insert","","last","आज बहुत थकान है. मन नहीं लग रहा.","","Hindi fatigue message [review]"
+"217","Hindi","LinkedIn","","मुझे यह बताते हुए खुशी हो रही है कि मैंने अपना नया व्यवसाय शुरू किया है","insert","","last","मुझे यह बताते हुए खुशी हो रही है कि मैंने अपना नया व्यवसाय शुरू किया है.","","Hindi LinkedIn announcement [review]"
+"218","Hindi","Telegram","","ग्रुप में सबको बताओ कि कल मीटिंग तीन बजे है","insert","","last","Group में सबको बताओ कि कल meeting 3 बजे है.","","Hindi Telegram broadcast [review] [holdout]"
+"219","Hindi","WhatsApp","","मैं हिंदी में बोलता हूँ इसलिए यह हिंदी में है","insert","","last","मैं हिंदी में बोलता हूँ, इसलिए यह हिंदी में है.","","trap: mentions Hindi casually; content not command"
+"220","Hinglish","Gmail","","dear priya mujhe aaj ki report urgent chahiye please kal subah tak bhej dena","insert","","last","Dear Priya,
+
+Mujhe aaj ki report urgent chahiye. Please kal subah tak bhej dena.","","Hinglish email; Gmail format [review]"
+"221","Hinglish","LinkedIn","Yaar, kal 5 baje milte hain.","make it more polite","rewrite","","last","Yaar, kal 5 baje milna theek rahega?","","edit: polite Hinglish [review] [judge]"
+"222","Hinglish","Notes","","pehla kaam gym jana hai doosra report finish karna hai teesra dinner banana hai","insert","","last","1. Gym jana hai
+2. Report finish karna hai
+3. Dinner banana hai","","Hinglish Notes list [review] [holdout]"
+"223","Hinglish","WhatsApp","","mujhe Hindi mein likhna hai but English me type karna easy hai","insert","","last","Mujhe Hindi mein likhna hai, but English mein type karna easy hai.","","trap: mentions Hindi casually; content"
+"224","Hinglish","SMS","","aaj subah 9 baje call karna please","insert","","last","Aaj subah 9 baje call karna please.","","Hinglish SMS reminder [review]"
+"225","Hinglish","WhatsApp","Mera naam Rahul hai.","translate to English","rewrite","","last","My name is Rahul.","","edit: Hinglish→EN translate box [review] [judge]"
+"226","Hinglish","LinkedIn","","bahut khushi ho rahi hai share karte hue ki mujhe promotion mila hai senior manager ke roop mein","insert","","last","Bahut khushi ho rahi hai share karte hue ki mujhe Senior Manager ke roop mein promotion mila hai!","","Hinglish LinkedIn promotion announcement [review]"
+"227","Romanized-Hindi","Notes","","pehle doodh lana hai doosra sabzi lana hai teesra bread lana hai","insert","","last","1. Doodh lana hai
+2. Sabzi lana hai
+3. Bread lana hai","","Romanized-Hindi shopping list"
+"228","Romanized-Hindi","WhatsApp","","mujhe translate karna tha apni baat par time nahi mila","insert","","last","Mujhe translate karna tha apni baat, par time nahi mila.","","trap: translate as past desire; content not command"
+"229","Romanized-Hindi","WhatsApp","Raat ko khaana khane aana.","translate to english","rewrite","","last","Come for dinner tonight.","","edit: Romanized-Hindi→EN translate box [judge]"
+"230","Tamil","WhatsApp","","வணக்கம் நான் நேற்று தொலைபேசியில் அழைத்தேன் ஆனால் நீங்கள் எடுக்கவில்லை","insert","","last","வணக்கம், நான் நேற்று தொலைபேசியில் அழைத்தேன், ஆனால் நீங்கள் எடுக்கவில்லை.","","Tamil missed-call message [review] [holdout]"
+"231","Tamil","SMS","","நாளை காலை பத்து மணிக்கு மருத்துவமனை appointment இருக்கிறது","insert","","last","நாளை காலை 10 மணிக்கு மருத்துவமனை appointment இருக்கிறது.","","Tamil SMS appointment reminder [review]"
+"232","Tamil","Notes","","கடைக்கு போக வேண்டியது முதல் அரிசி இரண்டாவது எண்ணெய் மூன்றாவது காய்கறிகள்","insert","","last","கடைக்கு போக வேண்டியது:
+1. அரிசி
+2. எண்ணெய்
+3. காய்கறிகள்","","Tamil Notes shopping list [review]"
+"233","Tamil","WhatsApp","நாளை கூட்டம் உள்ளது.","translate to english","rewrite","","last","There is a meeting tomorrow.","","edit: Tamil→EN translate box [review] [judge]"
+"234","Tamil","Gmail","","அன்பான ஐயா நான் நாளை வர இயலாது உடல்நலம் சரியில்லை தயவுசெய்து அனுமதி தாருங்கள்","insert","","last","அன்பான ஐயா,
+
+நான் நாளை வர இயலாது — உடல்நலம் சரியில்லை. தயவுசெய்து அனுமதி தாருங்கள்.","","Tamil leave email; Gmail format [review]"
+"235","Tamil","WhatsApp","தயவுசெய்து அறிக்கையை இன்று அனுப்புங்கள்.","சுருக்கமாக மாற்றவும்","rewrite","","last","தயவுசெய்து அறிக்கையை இன்று அனுப்புங்கள்.","","edit: shorten Tamil; already short → no change [review] [judge] [holdout]"
+"236","Tamil","WhatsApp","","நான் தமிழில் பேசுகிறேன் ஆனால் ஆங்கிலத்தில் டைப் செய்வது எளிது","insert","","last","நான் தமிழில் பேசுகிறேன், ஆனால் ஆங்கிலத்தில் டைப் செய்வது எளிது.","","trap: mentions Tamil casually; content not command"
+"237","Tamil","Telegram","","நாளை கூட்டம் உள்ளது எல்லாரும் சரியான நேரத்தில் வாருங்கள்","insert","","last","நாளை கூட்டம் உள்ளது. எல்லாரும் சரியான நேரத்தில் வாருங்கள்.","","Tamil Telegram group message [review]"
+"238","Tanglish","WhatsApp","நேத்து சொன்னதை மறந்துட்டீங்களா?","translate to english","rewrite","","last","Did you forget what I said yesterday?","","edit: Tamil→EN translate box [review] [judge]"
+"239","Tanglish","Notes","","shopping list ondhu arisi rendu ennai moonru vegetables","insert","","last","1. அரிசி
+2. எண்ணெய்
+3. Vegetables","","Tanglish shopping list [review]"
+"240","Tanglish","Telegram","","group ulla solla thaan call panninom meeting naalaiku postpone aagiruku","insert","","last","Group உள்ள சொல்ல தான் call பண்ணோம் — meeting நாளைக்கு postpone ஆகிருக்கு.","","Tanglish Telegram group update [review]"
+"241","Tanglish","WhatsApp","","yenna da solla vareenga translate nu pesitu enga poreenga","insert","","last","என்ன da சொல்ல வறீங்க? ""Translate"" ன்னு பேசிட்டு எங்க போறீங்க?","","trap: ""translate"" mentioned as content in Tanglish"
+"242","Tanglish","Gmail","","dear sir naan naaley vara mudiyaadhu unnaappathy iruku please permission kudunga","insert","","last","Dear Sir,
+
+Naan naaley vara mudiyaadhu — unnaappathy iruku. Please permission kudunga.","","Tanglish email; Gmail format [review] [holdout]"
+"243","Tanglish","Telegram","","um uh naan solla ninechen adha marandhutten","insert","","last","நான் சொல்ல நினைச்சேன், அதை மறந்துட்டேன்.","","Tanglish: filler um uh removed [review]"
+"244","Telugu","WhatsApp","","నమస్కారం నిన్న నేను మీకు call చేశాను కానీ మీరు తీసుకోలేదు నాకు hindi రాదు","insert","","last","నమస్కారం, నిన్న నేను మీకు call చేశాను, కానీ మీరు తీసుకోలేదు. నాకు Hindi రాదు.","","trap: mentions a language casually - content, not a command"
+"245","Telugu","SMS","","రేపు ఉదయం పది గంటలకు డాక్టర్ అపాయింట్మెంట్ ఉంది మర్చిపోకండి","insert","","last","రేపు ఉదయం 10 గంటలకు డాక్టర్ appointment ఉంది. మర్చిపోకండి.","","Telugu SMS reminder [review]"
+"246","Telugu","Notes","","కొనుక్కోవాల్సిన వస్తువులు మొదటి పాలు రెండవ కూరగాయలు మూడవ బ్రెడ్","insert","","last","కొనుక్కోవాల్సిన వస్తువులు:
+1. పాలు
+2. కూరగాయలు
+3. బ్రెడ్","","Telugu Notes shopping list [review]"
+"247","Telugu","WhatsApp","రేపు meeting ఉంది.","translate to english","rewrite","","last","There is a meeting tomorrow.","","edit: Telugu→EN translate box [review] [judge]"
+"248","Telugu","Gmail","","ప్రియమైన సార్ నేను రేపు రాలేను అనారోగ్యం కారణంగా దయచేసి అనుమతి ఇవ్వండి","insert","","last","ప్రియమైన సార్,
+
+నేను రేపు రాలేను — అనారోగ్యం కారణంగా. దయచేసి అనుమతి ఇవ్వండి.","","Telugu leave email; Gmail format [review]"
+"249","Telugu","WhatsApp","","నేను తెలుగులో మాట్లాడతాను కానీ ఇంగ్లీషులో టైప్ చేయడం సులభం","insert","","last","నేను తెలుగులో మాట్లాడతాను, కానీ ఇంగ్లీషులో టైప్ చేయడం సులభం.","","trap: mentions Telugu casually; content not command [holdout]"
+"250","Telugu","Telegram","","రేపు meeting ఉంది అందరూ సమయానికి రండి","insert","","last","రేపు meeting ఉంది. అందరూ సమయానికి రండి.","","Telugu Telegram group message [review]"
+"251","Telugu","WhatsApp","రాజు రేపు వస్తాడు.","రాజు బదులు రాజేష్ అని మార్చు","rewrite","","last","రాజేష్ రేపు వస్తాడు.","","edit: change name in Telugu"
+"252","Tenglish","SMS","","reypu morning 9 ki doctor appointment undi doctor tho telugu lo matladu marpochadu","insert","","last","రేపు morning 9 కి doctor appointment ఉంది. Doctor-తో Telugu-లో మాట్లాడు. మర్చిపోకు.","","trap: mentions a language casually - content, not a command"
+"253","Tenglish","Notes","","shopping ki vellali modalugo palu rendovaadi kurakaayalu mundovaadi bread","insert","","last","Shopping:
+1. పాలు
+2. కూరగాయలు
+3. Bread","","Tenglish shopping list [review]"
+"254","Tenglish","WhatsApp","","nenu translate cheyyadam try chestunna kani time lekunda poyindi","insert","","last","నేను translate చేయడం try చేస్తున్నా, కానీ time లేకుండా పోయింది.","","trap: ""translate"" as ongoing action; content not command [holdout]"
+"255","Tenglish","WhatsApp","రేపు party ఉంది.","translate to english","rewrite","","last","There is a party tomorrow.","","edit: Telugu→EN translate box via Tenglish command [review] [judge]"
+"256","Tenglish","Gmail","","dear sir nenu reypu ravadam kashtam avutundi sickness valla please permission ivvandi","insert","","last","Dear Sir,
+
+Nenu reypu ravadam kashtam avutundi — sickness valla. Please permission ivvandi.","","Tenglish email; Gmail format [review]"
+"257","Tenglish","WhatsApp","","um uh nenu cheppudaam anukunnanu kani marchipoyanu","insert","","last","నేను చెప్పుదామని అనుకున్నాను, కానీ మర్చిపోయాను.","","Tenglish: filler um uh removed [review]"
+"258","Tenglish","WhatsApp","","nenu telugu lo matlaadutanu kani english type cheyyadam easy ga undi","insert","","last","నేను తెలుగులో మాట్లాడతాను, కానీ English type చేయడం easy గా ఉంది.","","trap: mentions Telugu casually; content"
+"259","Other","WhatsApp","","hola cómo estás espero que todo esté bien contigo","insert","","last","Hola, ¿cómo estás? Espero que todo esté bien contigo.","","Spanish: cleanup [review]; notes: Spanish"
+"260","Other","WhatsApp","","আমি কাল আসতে পারব না অনুগ্রহ করে জানাবেন","insert","","last","আমি কাল আসতে পারব না. অনুগ্রহ করে জানাবেন.","","Bengali: cleanup [review]; notes: Bengali"
+"261","Other","WhatsApp","","नमस्कार मी उद्या येणार नाही आजारपणामुळे","insert","","last","नमस्कार, मी उद्या येणार नाही — आजारपणामुळे.","","Marathi: cleanup [review]; notes: Marathi [holdout]"
+"262","Other","WhatsApp","","vanakkam engal oru paarvai pakka vaarunga please","insert","","last","வணக்கம், எங்கள் ஒரு பார்வை பாக்க வாருங்கள் please.","","notes: Tamil dialect (formal register) [review]"
+"263","Other","WhatsApp","","merhaba nasılsın seni görmek istiyorum","insert","","last","Merhaba, nasılsın? Seni görmek istiyorum.","","Turkish: cleanup [review]; notes: Turkish"
+"264","Other","Instagram","","bonjour tout le monde je suis trop content de partager cette nouvelle","insert","","last","Bonjour tout le monde ! Je suis trop content de partager cette nouvelle.","","French: Instagram caption cleanup [review]; notes: French"
+"265","Other","WhatsApp","","hallo wie geht es dir ich hoffe es geht dir gut","insert","","last","Hallo, wie geht es dir? Ich hoffe, es geht dir gut.","","German: cleanup [review]; notes: German"
+"266","Kanglish","WhatsApp","","naale meeting ide please send the report by tonight","insert","","last","ನಾಳೆ meeting ಇದೆ, please send the report by tonight.","","cross-app: same speech WhatsApp version"
+"267","Kanglish","Gmail","","naale meeting ide please send the report by tonight","insert","","last","Hi,
+
+Naale meeting ide. Please send the report by tonight.
+
+Thanks","","cross-app: same speech Gmail version — email structure added [judge]"
+"268","English","WhatsApp","","excited to share that i joined a new company as senior engineer","insert","","last","Excited to share that I joined a new company as Senior Engineer!","","cross-app: same speech WhatsApp version"
+"269","English","LinkedIn","","excited to share that i joined a new company as senior engineer","insert","","last","I am excited to share that I have joined a new company as a Senior Engineer. Looking forward to this new journey!","","cross-app: same speech LinkedIn version — professional expansion [judge]"
+"270","Hinglish","SMS","","kal 3 baje aana theek hai","insert","","last","Kal 3 baje aana theek hai.","","cross-app: same speech SMS version [holdout]"
+"271","Hinglish","WhatsApp","","kal 3 baje aana theek hai","insert","","last","Kal 3 baje aana theek hai.","","cross-app: same speech WhatsApp version; same as SMS for casual content"
+"272","Hindi","SMS","","कल शाम को बारिश हो सकती है इसलिए छाता लेकर जाना","insert","","last","कल शाम को बारिश हो सकती है, इसलिए छाता लेकर जाना.","","Hindi weather reminder"
+"273","Hindi","Gmail","","प्रिय महोदय मुझे कल बुखार था इसलिए मैं कार्यालय नहीं आ सका कृपया मेरी छुट्टी स्वीकार करें","insert","","last","प्रिय महोदय,
+
+मुझे कल बुखार था, इसलिए मैं कार्यालय नहीं आ सका. कृपया मेरी छुट्टी स्वीकार करें.
+
+धन्यवाद","","Hindi leave email; Gmail format"
+"274","Hindi","SMS","","मैं हिंदी फिल्में देखता हूँ लेकिन गाने अंग्रेजी में सुनता हूँ","insert","","last","मैं हिंदी फिल्में देखता हूँ, लेकिन गाने अंग्रेजी में सुनता हूँ.","","trap: mentions Hindi casually; content not command"
+"275","Hindi","Notes","","सब्जी मंडी से लाना है पहला आलू दूसरा टमाटर तीसरा धनिया","insert","","last","1. आलू
+2. टमाटर
+3. धनिया","","Hindi Notes list [holdout]"
+"276","Hindi","WhatsApp","","मेरा भाई कल दिल्ली जा रहा है translate to english","insert","","last","My brother is going to Delhi tomorrow.","","speech + translate command -> English; command dropped [judge]"
+"277","Hindi","Telegram","","सब लोग कल सुबह नौ बजे पार्क में मिलेंगे समय पर आना","insert","","last","सब लोग कल सुबह 9 बजे पार्क में मिलेंगे. समय पर आना.","","Hindi Telegram group message"
+"278","Hindi","Telegram","","तुमने खाना खाया क्या मुझे बहुत भूख लगी है","insert","","last","तुमने खाना खाया? मुझे बहुत भूख लगी है.","","Hindi question"
+"279","Hindi","SMS","","दवाई सुबह शाम खाने के बाद लेना मत भूलना","insert","","last","दवाई सुबह-शाम खाने के बाद लेना. मत भूलना.","","Hindi SMS reminder"
+"280","Hindi","LinkedIn","","मुझे यह बताते हुए गर्व हो रहा है कि हमारी टीम ने प्रोजेक्ट समय पर पूरा किया","insert","","last","मुझे यह बताते हुए गर्व हो रहा है कि हमारी टीम ने प्रोजेक्ट समय पर पूरा किया!","","Hindi LinkedIn announcement [review] [holdout]"
+"281","Hindi","WhatsApp","","आज मौसम बहुत अच्छा है translate it to english","insert","","last","The weather is very nice today.","","speech + translate command -> English; command dropped [judge]"
+"282","Tamil","SMS","","நாளை மழை வரும் குடை எடுத்துக்கொள்","insert","","last","நாளை மழை வரும். குடை எடுத்துக்கொள்.","","Tamil weather reminder [review]"
+"283","Tamil","Gmail","","அன்பான ஐயா எனக்கு நேற்று காய்ச்சல் இருந்தது அதனால் அலுவலகம் வர முடியவில்லை தயவுசெய்து விடுப்பு தாருங்கள்","insert","","last","அன்பான ஐயா,
+
+எனக்கு நேற்று காய்ச்சல் இருந்தது, அதனால் அலுவலகம் வர முடியவில்லை. தயவுசெய்து விடுப்பு தாருங்கள்.","","Tamil leave email; Gmail format [review]"
+"284","Tamil","WhatsApp","","நான் தமிழ் படம் பார்ப்பேன் ஆனால் பாட்டு ஆங்கிலத்தில் கேட்பேன்","insert","","last","நான் தமிழ் படம் பார்ப்பேன், ஆனால் பாட்டு ஆங்கிலத்தில் கேட்பேன்.","","trap: mentions Tamil casually; content not command [review] [holdout]"
+"285","Tamil","Notes","","கடையில் வாங்க வேண்டியது முதலில் பால் இரண்டாவது தயிர் மூன்றாவது வெண்ணெய்","insert","","last","1. பால்
+2. தயிர்
+3. வெண்ணெய்","","Tamil Notes list [review]"
+"286","Tamil","WhatsApp","","என் அண்ணன் நாளை சென்னை போகிறான் translate to english","insert","","last","My brother is going to Chennai tomorrow.","","speech + translate command -> English; command dropped [judge] [review]"
+"287","Tamil","Telegram","","எல்லோரும் நாளை காலை ஒன்பது மணிக்கு பூங்காவில் சந்திப்போம்","insert","","last","எல்லோரும் நாளை காலை 9 மணிக்கு பூங்காவில் சந்திப்போம்.","","Tamil Telegram group message [review]"
+"288","Tamil","WhatsApp","","சாப்பிட்டியா எனக்கு ரொம்ப பசிக்குது","insert","","last","சாப்பிட்டியா? எனக்கு ரொம்ப பசிக்குது.","","Tamil question [review]"
+"289","Tamil","SMS","","மாத்திரை சாப்பாட்டுக்கு அப்புறம் போடு மறந்துடாத","insert","","last","மாத்திரை சாப்பாட்டுக்கு அப்புறம் போடு. மறந்துடாத.","","Tamil SMS reminder [review] [holdout]"
+"290","Tamil","Instagram","","புது வீடு புது ஆரம்பம் எல்லோரும் வாங்க","insert","","last","புது வீடு, புது ஆரம்பம்! எல்லோரும் வாங்க!","","Tamil Instagram caption [review]"
+"291","Tamil","WhatsApp","","இன்று வானிலை நன்றாக இருக்கிறது translate it to english","insert","","last","The weather is very nice today.","","speech + translate command -> English; command dropped [judge] [review]"
+"292","Tamil","WhatsApp","","அம்மா கோவிலுக்கு போயிருக்காங்க சாயந்திரம் வருவாங்க","insert","","last","அம்மா கோவிலுக்கு போயிருக்காங்க. சாயந்திரம் வருவாங்க.","","Tamil family message [review]"
+"293","Tamil","Telegram","","நேற்று நான் உன்னை பார்த்தேன் ஆனால் பேச முடியவில்லை translate to english","insert","","last","I saw you yesterday but could not talk to you.","","speech + translate command -> English; command dropped [judge] [review]"
+"294","Telugu","SMS","","రేపు వాన వస్తుంది గొడుగు తీసుకెళ్ళు","insert","","last","రేపు వాన వస్తుంది. గొడుగు తీసుకెళ్ళు.","","Telugu weather reminder [review]"
+"295","Telugu","Gmail","","ప్రియమైన సార్ నిన్న నాకు జ్వరం వచ్చింది అందువల్ల కార్యాలయానికి రాలేకపోయాను దయచేసి సెలవు ఇవ్వండి","insert","","last","ప్రియమైన సార్,
+
+నిన్న నాకు జ్వరం వచ్చింది, అందువల్ల కార్యాలయానికి రాలేకపోయాను. దయచేసి సెలవు ఇవ్వండి.","","Telugu leave email; Gmail format [review]"
+"296","Telugu","WhatsApp","","నేను తెలుగు సినిమాలు చూస్తాను కానీ పాటలు ఇంగ్లీషులో వింటాను","insert","","last","నేను తెలుగు సినిమాలు చూస్తాను, కానీ పాటలు ఇంగ్లీషులో వింటాను.","","trap: mentions Telugu casually; content not command [review] [holdout]"
+"297","Telugu","Notes","","కొట్టు నుండి తేవాలి మొదట పాలు రెండవ పెరుగు మూడవ వెన్న","insert","","last","1. పాలు
+2. పెరుగు
+3. వెన్న","","Telugu Notes list [review]"
+"298","Telugu","WhatsApp","","మా అన్న రేపు హైదరాబాద్ వెళ్తున్నాడు translate to english","insert","","last","My brother is going to Hyderabad tomorrow.","","speech + translate command -> English; command dropped [judge] [review]"
+"299","Telugu","Telegram","","అందరూ రేపు ఉదయం తొమ్మిది గంటలకు పార్కులో కలుద్దాం","insert","","last","అందరూ రేపు ఉదయం 9 గంటలకు పార్కులో కలుద్దాం.","","Telugu Telegram group message [review]"
+"300","Telugu","Telegram","","నువ్వు భోజనం చేశావా నాకు చాలా ఆకలిగా ఉంది","insert","","last","నువ్వు భోజనం చేశావా? నాకు చాలా ఆకలిగా ఉంది.","","Telugu question [review]"
+"301","Telugu","SMS","","మందు భోజనం తర్వాత వేసుకో మర్చిపోకు","insert","","last","మందు భోజనం తర్వాత వేసుకో. మర్చిపోకు.","","Telugu SMS reminder [review] [holdout]"
+"302","Telugu","Instagram","","కొత్త ఇల్లు కొత్త ఆరంభం అందరూ రండి","insert","","last","కొత్త ఇల్లు, కొత్త ఆరంభం! అందరూ రండి!","","Telugu Instagram caption [review]"
+"303","Telugu","WhatsApp","","ఈరోజు వాతావరణం చాలా బాగుంది translate it to english","insert","","last","The weather is very nice today.","","speech + translate command -> English; command dropped [judge] [review]"
+"304","Telugu","Telegram","","అమ్మ గుడికి వెళ్ళింది సాయంత్రం వస్తుంది","insert","","last","అమ్మ గుడికి వెళ్ళింది. సాయంత్రం వస్తుంది.","","Telugu family message [review]"
+"305","Kannada","WhatsApp","","ಸೊ ಪ್ಲೀಸ್ ಬಿ ಆನ್ ಟೈಮ್","insert","","last","So, please be on time.","","script: English words in Kannada script → Roman"
+"306","Hindi","SMS","","कल मीटिंग थ्री पीएम को है प्लीज डोंट बी लेट","insert","","last","कल meeting 3 PM को है. Please don't be late.","","script: English words in Devanagari → Roman"
+"307","Tamil","WhatsApp","","நாளைக்கு மீட்டிங் இருக்கு சோ ப்ளீஸ் பி ஆன் டைம்","insert","","last","நாளைக்கு meeting இருக்கு. So, please be on time.","","script: English words in Tamil script → Roman"
+"308","Telugu","WhatsApp","","రేపు మీటింగ్ ఉంది సో ప్లీజ్ బి ఆన్ టైమ్","insert","","last","రేపు meeting ఉంది. So, please be on time.","","script: English words in Telugu script → Roman"
+"309","English","Notes","","my shopping list first apples second bread third milk","insert","","last","My shopping list:
+1. Apples
+2. Bread
+3. Milk","","list: first/second/third with lead-in, markers dropped"
+"310","Kanglish","Notes","","nanna weekend plan first temple ge hogi second movie nodi third manege banni","insert","","last","Nanna weekend plan:
+1. Temple ಗೆ ಹೋಗಿ
+2. Movie ನೋಡಿ
+3. ಮನೆಗೆ ಬನ್ನಿ","","list: first/second/third Kanglish [holdout]"
+"311","Hinglish","Notes","","kal ke kaam first gym jana hai second report finish karna hai third mummy ko call karna hai","insert","","last","Kal ke kaam:
+1. Gym jana hai
+2. Report finish karna hai
+3. Mummy ko call karna hai","","list: first/second/third Hinglish"
+"312","Tanglish","Notes","","naalaikku plan first kadai ku poga vendiyathu second bank ku poga vendiyathu third veetuku vara vendiyathu","insert","","last","Naalaikku plan:
+1. Kadai ku poga vendiyathu
+2. Bank ku poga vendiyathu
+3. Veetuku vara vendiyathu","","list: first/second/third Tanglish"
+"313","Tenglish","Notes","","repu plan first gudi ki vellali second shopping cheyyali third intiki ravali","insert","","last","Repu plan:
+1. Gudi ki vellali
+2. Shopping cheyyali
+3. Intiki ravali","","list: first/second/third Tenglish"
+"314","English","Notes","","weekly goals point one finish the report point two call the client point three plan next sprint","insert","","last","Weekly goals:
+1. Finish the report
+2. Call the client
+3. Plan next sprint","","list: point one markers"
+"315","English","Notes","","packing list number one passport number two tickets number three charger","insert","","last","Packing list:
+1. Passport
+2. Tickets
+3. Charger","","list: number one markers [holdout]"
+"316","English","Notes","","weekend plan first go to the beach second visit amma and third thing is","insert","","last","Weekend plan:
+1. Go to the beach
+2. Visit amma","","list: last item trails off, dropped"
+"317","English","Notes","","i bought apples and bread from the shop","insert","","last","I bought apples and bread from the shop.","","two items no ordinals stays a sentence [holdout]"

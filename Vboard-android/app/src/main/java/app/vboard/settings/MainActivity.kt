@@ -1,4 +1,4 @@
-package app.vboard
+package app.vboard.settings
 
 import android.Manifest
 import android.content.Context
@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import app.vboard.R
 
 class MainActivity : AppCompatActivity() {
 

@@ -1,4 +1,4 @@
-package app.vboard
+package app.vboard.settings
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

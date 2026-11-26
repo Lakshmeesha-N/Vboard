@@ -13,6 +13,8 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import app.vboard.settings.MainActivity
+import app.vboard.settings.SettingsStore
 import app.vboard.suggest.SuggestionController
 import app.vboard.voice.StreamMessages
 import app.vboard.voice.VoiceStreamRunner

@@ -1,4 +1,4 @@
-package app.vboard
+package app.vboard.settings
 
 object LanguageList {
     const val MIN_SELECTION = 1

@@ -1,9 +1,10 @@
-package app.vboard
+package app.vboard.settings
 
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import androidx.core.content.edit
+import app.vboard.MinimizePolicy
 import java.util.UUID
 
 class SettingsStore(context: Context) {
