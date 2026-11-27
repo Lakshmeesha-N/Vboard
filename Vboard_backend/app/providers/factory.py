@@ -14,24 +14,74 @@ provider already handle connection pooling.
 
 from __future__ import annotations
 
+from typing import Optional
+
 from app.core.config import settings
 from app.providers.base import BaseLLMProvider, BaseSTTProvider
 
+_KNOWN_STT_PROVIDERS = ("meta", "sarvam", "openai")
 
-def get_stt_provider() -> BaseSTTProvider:
+
+def _enabled_stt_providers() -> list[str]:
     """
-    Return the active STT provider instance.
+    Return enabled STT providers from settings.
 
-    Provider is selected by settings.STT_PROVIDER:
-        "meta"    → MetaSTTProvider    (default, uses Meta Muse ASR)
-        "sarvam"  → SarvamSTTProvider  (Sarvam AI Saaras, great for Indian languages)
-        "openai"  → OpenAIWhisperSTTProvider (OpenAI Whisper)
-
-    Raises:
-        ValueError: If settings.STT_PROVIDER is not a known value.
+    STT_PROVIDERS CSV wins when non-empty (e.g. "meta,sarvam").
+    Otherwise falls back to single STT_PROVIDER for backward compatibility.
     """
-    provider = (settings.STT_PROVIDER or "meta").lower().strip()
+    raw = (getattr(settings, "STT_PROVIDERS", "") or "").strip()
+    if raw:
+        enabled = [p.lower().strip() for p in raw.split(",") if p.strip()]
+        known = [p for p in enabled if p in _KNOWN_STT_PROVIDERS]
+        if known:
+            return known
+    return [(settings.STT_PROVIDER or "meta").lower().strip()]
 
+
+def route_stt_provider_name(
+    languages: Optional[list[str]] = None,
+    enabled: Optional[list[str]] = None,
+) -> str:
+    """
+    Pick the STT provider name for a language list.
+
+    - Single enabled provider: returned directly (no list check).
+    - Multi: coverage first (most listed languages covered wins),
+      rank breaks ties (lowest rank index owned by exactly one provider).
+    - No match: first enabled provider.
+    """
+    from app.providers.stt_languages import PROVIDER_LANGUAGES
+
+    provs = enabled or _enabled_stt_providers()
+    if len(provs) == 1:
+        return provs[0]
+
+    langs = [(lang or "").strip().lower() for lang in (languages or [])]
+    langs = [lang for lang in langs if lang]
+    if not langs:
+        return provs[0]
+
+    def covers(provider: str, lang: str) -> bool:
+        return lang in PROVIDER_LANGUAGES.get(provider, frozenset())
+
+    scores = {
+        provider: sum(1 for lang in langs if covers(provider, lang))
+        for provider in provs
+    }
+    top = max(scores.values())
+    tied = [provider for provider in provs if scores[provider] == top]
+    if len(tied) == 1:
+        return tied[0]
+
+    for lang in langs:
+        covering = [provider for provider in tied if covers(provider, lang)]
+        if len(covering) == 1:
+            return covering[0]
+    return tied[0]
+
+
+def _build_stt_provider(provider: str) -> BaseSTTProvider:
+    """Instantiate an STT provider by name."""
     if provider == "meta":
         from app.providers.stt.meta import MetaSTTProvider
         return MetaSTTProvider()
@@ -45,9 +95,29 @@ def get_stt_provider() -> BaseSTTProvider:
         return OpenAIWhisperSTTProvider()
 
     raise ValueError(
-        f"Unknown STT_PROVIDER '{settings.STT_PROVIDER}'. "
+        f"Unknown STT provider '{provider}'. "
         "Valid values: meta, sarvam, openai"
     )
+
+
+def get_stt_provider(
+    languages: Optional[list[str]] = None,
+) -> BaseSTTProvider:
+    """
+    Return the active STT provider instance.
+
+    Single-provider mode (STT_PROVIDERS empty): settings.STT_PROVIDER:
+        "meta"    → MetaSTTProvider    (default, uses Meta Muse ASR)
+        "sarvam"  → SarvamSTTProvider  (Sarvam AI Saaras, great for Indian languages)
+        "openai"  → OpenAIWhisperSTTProvider (OpenAI Whisper)
+
+    Multi-provider mode (STT_PROVIDERS="meta,sarvam"): route_stt_provider_name()
+    picks by coverage first, language rank breaks ties.
+
+    Raises:
+        ValueError: If the routed provider name is not a known value.
+    """
+    return _build_stt_provider(route_stt_provider_name(languages))
 
 
 def get_llm_provider() -> BaseLLMProvider:

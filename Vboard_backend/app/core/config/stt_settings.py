@@ -16,6 +16,11 @@ class SttSettings(BaseSettings):
         default="meta",
         description="Active STT provider: meta, sarvam, openai",
     )
+    STT_PROVIDERS: str = Field(
+        default="",
+        description="Enabled STT providers CSV, e.g. 'meta,sarvam'. "
+        "Empty = use STT_PROVIDER only (single-provider mode).",
+    )
 
     # Per-provider model overrides
     OPENAI_VOICE_MODEL: str = Field(

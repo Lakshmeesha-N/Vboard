@@ -18,7 +18,8 @@ async def transcribe(
     """
     Transcribe WAV audio bytes using the active STT provider.
 
-    The provider is selected by settings.STT_PROVIDER (default: "meta").
+    The provider is routed by settings.STT_PROVIDERS + languages
+    (coverage first, rank breaks ties); single-provider mode passes through.
     See app/providers/factory.py for available providers.
 
     Args:
@@ -35,5 +36,5 @@ async def transcribe(
     """
     from app.providers.factory import get_stt_provider
 
-    provider = get_stt_provider()
+    provider = get_stt_provider(languages=languages)
     return await provider.transcribe(wav_bytes, languages=languages)
