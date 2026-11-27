@@ -4,6 +4,7 @@ from pydantic_settings import SettingsConfigDict
 
 from app.core.config.app_settings import AppSettings
 from app.core.config.audio_settings import AudioSettings
+from app.core.config.db_settings import DbSettings
 from app.core.config.key_settings import KeySettings
 from app.core.config.llm_settings import LlmSettings
 from app.core.config.streaming_settings import StreamingSettings
@@ -22,6 +23,7 @@ class Settings(
     ValidationSettings,
     KeySettings,
     StreamingSettings,
+    DbSettings,
 ):
     """
     Application settings loaded from environment variables and .env file.

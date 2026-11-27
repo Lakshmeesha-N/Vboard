@@ -1,0 +1,16 @@
+# Local Postgres for dev. Portable DDL — same schema applies to Cloud SQL/RDS/Render.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vboard
+      POSTGRES_PASSWORD: vboard
+      POSTGRES_DB: vboard
+    ports:
+      - "5432:5432"
+    volumes:
+      - vboard_pgdata:/var/lib/postgresql/data
+
+volumes:
+  vboard_pgdata:
