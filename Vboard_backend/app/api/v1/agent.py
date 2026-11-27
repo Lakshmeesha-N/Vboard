@@ -37,7 +37,7 @@ async def handle_agent(payload: AgentRequest) -> AgentResponse:
     languages_str = ",".join(parsed_languages) if parsed_languages else None
 
     res = await agent_service.cleanup_branch(
-        payload.content, languages=languages_str
+        payload.content, languages=languages_str, app=payload.app
     )
 
     if not res.text or not res.text.strip():
