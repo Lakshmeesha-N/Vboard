@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -130,12 +130,13 @@ def _today_row(session: Session, user_id: int) -> UsageDaily:
     return row
 
 
-def _touch_device(
+def upsert_device(
     session: Session,
     user_id: int,
     device_id: str | None,
     app_version: str | None = None,
 ) -> None:
+    """Create or refresh a device row: bind to user, bump last_seen."""
     if not device_id:
         return
     dev = session.execute(
@@ -156,6 +157,16 @@ def _touch_device(
         dev.last_seen = now
         if app_version:
             dev.app_version = app_version
+
+
+def _touch_device(
+    session: Session,
+    user_id: int,
+    device_id: str | None,
+    app_version: str | None = None,
+) -> None:
+    """Legacy alias for upsert_device (voice path keeps calling this name)."""
+    upsert_device(session, user_id, device_id, app_version)
 
 
 def record_voice(
@@ -194,3 +205,57 @@ def record_cleanup(user_id: int, content_chars: int) -> None:
             row.cleanup_chars += max(content_chars, 0)
     except Exception as exc:
         logger.warning("Cleanup write failed: error={}", type(exc).__name__)
+
+
+def resets_at_ist(now: datetime | None = None) -> str:
+    """Next Monday 00:00 Asia/Kolkata as ISO string with +05:30 offset."""
+    from datetime import time as _time
+
+    monday = week_monday_ist(now)
+    reset = datetime.combine(monday + timedelta(days=7), _time.min, tzinfo=IST)
+    return reset.isoformat()
+
+
+def streak_days(session: Session, user_id: int, today: date | None = None) -> int:
+    """Consecutive India-time days with words>0 or cleanups>0.
+
+    Counts back from today, or from yesterday when today has no usage yet.
+    """
+    if today is None:
+        today = datetime.now(timezone.utc).astimezone(IST).date()
+    rows = session.execute(
+        select(UsageDaily.day).where(
+            UsageDaily.user_id == user_id,
+            UsageDaily.day <= today,
+            ((UsageDaily.words > 0) | (UsageDaily.cleanups > 0)),
+        )
+    ).all()
+    active = {r[0] for r in rows}
+    day = today if today in active else today - timedelta(days=1)
+    if day not in active:
+        return 0
+    count = 0
+    while day in active:
+        count += 1
+        day -= timedelta(days=1)
+    return count
+
+
+def me_summary(session: Session, user: User) -> dict:
+    """Read-only account snapshot for GET /v1/me. Never exposes audio caps."""
+    max_words, _ = _voice_limits(user.plan)
+    max_cleanups, _ = _cleanup_limits(user.plan)
+    monday = week_monday_ist()
+    used_words, _, used_cleanups, _ = _week_sums(session, user.id, monday)
+    today = datetime.now(timezone.utc).astimezone(IST).date()
+    return {
+        "user": {"id": user.public_id, "email": user.email, "name": user.name},
+        "plan": user.plan,
+        "voice": {
+            "words_used": used_words,
+            "words_limit": max_words,
+            "resets_at": resets_at_ist(),
+        },
+        "cleanup": {"used": used_cleanups, "limit": max_cleanups},
+        "streak_days": streak_days(session, user.id, today),
+    }

@@ -14,7 +14,7 @@ depends_on = None
 def upgrade() -> None:
     op.create_table(
         "users",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("public_id", sa.String(32), unique=True, nullable=False),
         sa.Column("email", sa.String(320), unique=True, nullable=True),
         sa.Column("google_sub", sa.String(255), unique=True, nullable=True),
@@ -25,10 +25,10 @@ def upgrade() -> None:
     )
     op.create_table(
         "devices",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column(
             "user_id",
-            sa.BigInteger(),
+            sa.Integer(),
             sa.ForeignKey("users.id", ondelete="CASCADE"),
             nullable=True,
         ),
@@ -40,10 +40,10 @@ def upgrade() -> None:
     op.create_index("ix_devices_user_id", "devices", ["user_id"])
     op.create_table(
         "refresh_tokens",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column(
             "user_id",
-            sa.BigInteger(),
+            sa.Integer(),
             sa.ForeignKey("users.id", ondelete="CASCADE"),
             nullable=False,
         ),
@@ -54,7 +54,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "email_codes",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("email", sa.String(320), nullable=False),
         sa.Column("code_hash", sa.String(255), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
@@ -64,10 +64,10 @@ def upgrade() -> None:
     op.create_index("ix_email_codes_email", "email_codes", ["email"])
     op.create_table(
         "usage_daily",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column(
             "user_id",
-            sa.BigInteger(),
+            sa.Integer(),
             sa.ForeignKey("users.id", ondelete="CASCADE"),
             nullable=False,
         ),

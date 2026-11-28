@@ -1,0 +1,209 @@
+"""GET /v1/me tests: temp SQLite DB, signed test JWTs, no network."""
+
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import jwt
+import pytest
+from sqlalchemy import create_engine
+
+from app.core.config import settings
+from app.db.models import Base, UsageDaily, User
+from app.db.session import close_db, init_db
+from app.main import app
+
+TEST_SECRET = "test-only-secret-minimum-32-bytes-long"
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture
+def db(monkeypatch):
+    """Isolated SQLite DB per test; never touches the dev Postgres."""
+    from app.db import session as session_mod
+
+    close_db()
+    url = "sqlite:///:memory:"
+    monkeypatch.setattr(settings, "DATABASE_URL", url)
+    init_db(url)
+    engine = session_mod._engine
+    Base.metadata.create_all(engine)
+    yield url
+    close_db()
+
+
+def _token(public_id: str, minutes: int = 60) -> str:
+    return jwt.encode(
+        {
+            "sub": public_id,
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes),
+        },
+        TEST_SECRET,
+        algorithm="HS256",
+    )
+
+
+def _add_user(public_id: str = "usr_test1", plan: str = "free"):
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        session.add(
+            User(
+                public_id=public_id,
+                email="test@example.com",
+                name="Test User",
+                plan=plan,
+            )
+        )
+
+
+def _add_usage(public_id: str, day_offset: int, words: int, cleanups: int = 0):
+    """Add a usage row `day_offset` days before today (India time)."""
+    from datetime import date as _date
+
+    from app.db.session import session_scope
+    from app.services.usage_service import IST
+
+    from app.db.models import User as _User
+
+    today = datetime.now(timezone.utc).astimezone(IST).date()
+    day = _date.fromordinal(today.toordinal() + day_offset)
+    with session_scope() as session:
+        user = session.query(_User).filter_by(public_id=public_id).one()
+        session.add(
+            UsageDaily(
+                user_id=user.id, day=day, words=words, cleanups=cleanups
+            )
+        )
+
+
+async def _get(client, token=None):
+    headers = {}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return await client.get("/v1/me", headers=headers)
+
+
+@pytest.mark.asyncio
+async def test_me_success_free(db, monkeypatch):
+    """Happy path: public id only, weekly sums, IST reset, streak."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+    _add_usage("usr_test1", 0, words=120, cleanups=3)
+    _add_usage("usr_test1", -1, words=50)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _get(client, _token("usr_test1"))
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["user"] == {
+        "id": "usr_test1",
+        "email": "test@example.com",
+        "name": "Test User",
+    }
+    assert isinstance(data["user"]["id"], str)
+    assert data["plan"] == "free"
+    assert data["voice"]["words_used"] == 170
+    assert data["voice"]["words_limit"] == 2000
+    assert data["voice"]["resets_at"].endswith("+05:30")
+    assert data["cleanup"] == {"used": 3, "limit": 500}
+    assert data["streak_days"] == 2
+    assert "audio" not in resp.text  # hidden audio-seconds cap never exposed
+
+
+@pytest.mark.asyncio
+async def test_me_no_token_401(db, monkeypatch):
+    """Missing Bearer fails in the existing {"detail": ...} style."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _get(client)
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Missing bearer token"}
+
+
+@pytest.mark.asyncio
+async def test_me_expired_token_401(db, monkeypatch):
+    """Expired JWT is rejected without touching the DB user."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _get(client, _token("usr_test1", minutes=-5))
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Token has expired"}
+
+
+@pytest.mark.asyncio
+async def test_me_streak_ends_yesterday(db, monkeypatch):
+    """No usage today: streak counts back from yesterday; a gap breaks it."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+    _add_usage("usr_test1", -1, words=10)
+    _add_usage("usr_test1", -2, words=10)
+    _add_usage("usr_test1", -4, words=10)  # gap on -3
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _get(client, _token("usr_test1"))
+
+    assert resp.status_code == 200
+    assert resp.json()["streak_days"] == 2
+
+
+@pytest.mark.asyncio
+async def test_me_premium_limits(db, monkeypatch):
+    """Plan comes from the DB row; premium limits apply."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user(public_id="usr_prem", plan="premium")
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _get(client, _token("usr_prem"))
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["plan"] == "premium"
+    assert data["voice"]["words_limit"] == 20000
+    assert data["cleanup"]["limit"] == 5000
+    assert data["streak_days"] == 0
+
+
+@pytest.mark.asyncio
+async def test_process_auth_gate_on_without_token_401(monkeypatch):
+    """With AUTH_REQUIRED=true, /v1/process without Bearer is 401."""
+    from tests.test_audio import create_in_memory_wav
+
+    monkeypatch.setattr(settings, "AUTH_REQUIRED", True)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        wav = create_in_memory_wav(sample_rate=16000, duration_s=1.0)
+        resp = await client.post(
+            "/v1/process", files={"audio": ("audio.wav", wav, "audio/wav")}
+        )
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Missing bearer token"}

@@ -4,6 +4,8 @@ from fastapi import FastAPI
 
 from app.api.errors import register_exception_handlers
 from app.api.v1.agent import agent_router
+from app.api.v1.auth import auth_router
+from app.api.v1.me import router as me_router
 from app.api.v1.process import router as process_router
 from app.api.v1.stream import router as stream_router
 from app.services.llm_client import close_llm_client, init_llm_client
@@ -34,5 +36,7 @@ app = FastAPI(
 
 register_exception_handlers(app)
 app.include_router(process_router, prefix="/v1")
+app.include_router(auth_router, prefix="/v1")
+app.include_router(me_router, prefix="/v1")
 app.include_router(stream_router, prefix="/v1")
 app.include_router(agent_router, prefix="/v1")
