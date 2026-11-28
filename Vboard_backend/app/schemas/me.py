@@ -20,6 +20,10 @@ class MeCleanup(BaseModel):
     limit: int
 
 
+class MeNameUpdate(BaseModel):
+    name: str
+
+
 class MeResponse(BaseModel):
     user: MeUser
     plan: str

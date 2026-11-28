@@ -207,3 +207,71 @@ async def test_process_auth_gate_on_without_token_401(monkeypatch):
 
     assert resp.status_code == 401
     assert resp.json() == {"detail": "Missing bearer token"}
+
+
+@pytest.mark.asyncio
+async def test_patch_me_name(db, monkeypatch):
+    """PATCH updates only the name; email/plan/usage untouched."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+    _add_usage("usr_test1", 0, words=40)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.patch(
+            "/v1/me",
+            json={"name": "  New Name  "},
+            headers={"Authorization": f"Bearer {_token('usr_test1')}"},
+        )
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["user"]["name"] == "New Name"  # trimmed
+    assert data["user"]["email"] == "test@example.com"
+    assert data["user"]["id"] == "usr_test1"
+    assert data["plan"] == "free"
+    assert data["voice"]["words_used"] == 40
+
+
+@pytest.mark.asyncio
+async def test_patch_me_blank_name_400(db, monkeypatch):
+    """Blank or over-long names are rejected in {"detail": ...} style."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        for bad in ("   ", "", "x" * 256):
+            resp = await client.patch(
+                "/v1/me",
+                json={"name": bad},
+                headers={"Authorization": f"Bearer {_token('usr_test1')}"},
+            )
+            assert resp.status_code == 400
+            assert resp.json() == {"detail": "Invalid name"}
+
+
+@pytest.mark.asyncio
+async def test_patch_me_no_token_401(db, monkeypatch):
+    """No Bearer: 401, name unchanged."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.patch("/v1/me", json={"name": "Hacker"})
+
+    assert resp.status_code == 401
+
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        from app.db.models import User as _User
+
+        assert session.query(_User).first().name == "Test User"
