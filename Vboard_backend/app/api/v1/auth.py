@@ -91,3 +91,27 @@ async def logout_device(payload: LogoutRequest, request: Request):
         )
         auth_service.logout_device(session, user.id, payload.device_id)
     return None
+
+
+@router.post("/auth/logout-all", status_code=204)
+async def logout_everywhere(request: Request):
+    """Revoke all of the user's refresh tokens on every device. Always 204 when authed."""
+    # Lazy imports keep the app bootable without optional deps installed.
+    from app.core.exceptions import AppError
+    from app.services import auth_service, usage_service
+
+    if not settings.DATABASE_URL:
+        raise AppError("Account service is not configured", status_code=501)
+
+    token = auth_service.extract_bearer(request.headers.get("authorization"))
+    if not token:
+        raise AppError("Missing bearer token", status_code=401)
+
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        user = usage_service.resolve_user(
+            session, auth_service.verify_access_token(token)
+        )
+        auth_service.logout_all(session, user.id)
+    return None

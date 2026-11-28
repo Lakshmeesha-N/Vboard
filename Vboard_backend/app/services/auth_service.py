@@ -179,6 +179,21 @@ def logout_device(session, user_id: int, device_id=None) -> int:
     return result.rowcount or 0
 
 
+def logout_all(session, user_id: int) -> int:
+    """Revoke every live refresh token of the user (all devices)."""
+    from app.db.models import RefreshToken
+
+    result = session.execute(
+        RefreshToken.__table__.update()
+        .where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=datetime.now(timezone.utc))
+    )
+    return result.rowcount or 0
+
+
 def refresh_session(session, raw_token: str, device_id=None) -> dict:
     """Rotate a refresh token: revoke the old row, issue a new pair.
 

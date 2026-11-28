@@ -139,3 +139,57 @@ async def test_logout_no_token_401(db):
     assert resp.status_code == 401
     assert resp.json() == {"detail": "Missing bearer token"}
     assert _live_count() == 2
+
+
+@pytest.mark.asyncio
+async def test_logout_all_revokes_every_device(db):
+    """204: every live token of the user burned, other users untouched."""
+    from app.db.session import session_scope
+
+    _seed()
+    with session_scope() as session:
+        session.add(
+            User(
+                public_id="usr_other",
+                email="other@example.com",
+                name="Other",
+                plan="free",
+            )
+        )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.post(
+            "/v1/auth/logout-all",
+            headers={"Authorization": f"Bearer {_token()}"},
+        )
+
+    assert resp.status_code == 204
+    assert resp.content == b""
+    with session_scope() as session:
+        me = session.query(User).filter_by(public_id="usr_sess1").one()
+        assert (
+            session.query(RefreshToken)
+            .filter_by(user_id=me.id)
+            .filter(RefreshToken.revoked_at.is_(None))
+            .count()
+            == 0
+        )
+
+
+@pytest.mark.asyncio
+async def test_logout_all_no_token_401(db):
+    """No Bearer: 401, nothing revoked."""
+    _seed()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.post("/v1/auth/logout-all")
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Missing bearer token"}
+    assert _live_count() == 2
