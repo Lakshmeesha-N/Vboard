@@ -161,6 +161,24 @@ def google_login(session, id_token_str: str, device_id=None, app_version=None) -
     }
 
 
+def logout_device(session, user_id: int, device_id=None) -> int:
+    """Revoke this device's live refresh tokens. Idempotent: unknown → 0."""
+    from app.db.models import RefreshToken
+
+    if not device_id:
+        return 0
+    result = session.execute(
+        RefreshToken.__table__.update()
+        .where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.device_id == device_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=datetime.now(timezone.utc))
+    )
+    return result.rowcount or 0
+
+
 def refresh_session(session, raw_token: str, device_id=None) -> dict:
     """Rotate a refresh token: revoke the old row, issue a new pair.
 

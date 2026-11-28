@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.schemas.auth import (
     AuthTokensResponse,
     GoogleLoginRequest,
+    LogoutRequest,
     RefreshRequest,
 )
 
@@ -64,3 +65,29 @@ async def refresh_tokens(payload: RefreshRequest, request: Request):
                 session, payload.refresh_token, payload.device_id
             )
         )
+
+
+@router.post("/auth/logout", status_code=204)
+async def logout_device(payload: LogoutRequest, request: Request):
+    """Revoke this device's refresh token(s). Idempotent: always 204 when authed."""
+    # Lazy imports keep the app bootable without optional deps installed.
+    from app.core.exceptions import AppError
+    from app.core.validators import validate_device_id
+    from app.services import auth_service, usage_service
+
+    if not settings.DATABASE_URL:
+        raise AppError("Account service is not configured", status_code=501)
+    validate_device_id(payload.device_id)
+
+    token = auth_service.extract_bearer(request.headers.get("authorization"))
+    if not token:
+        raise AppError("Missing bearer token", status_code=401)
+
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        user = usage_service.resolve_user(
+            session, auth_service.verify_access_token(token)
+        )
+        auth_service.logout_device(session, user.id, payload.device_id)
+    return None

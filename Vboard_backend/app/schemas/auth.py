@@ -25,3 +25,7 @@ class AuthTokensResponse(BaseModel):
 class RefreshRequest(BaseModel):
     refresh_token: str
     device_id: Optional[str] = None
+
+
+class LogoutRequest(BaseModel):
+    device_id: Optional[str] = None
