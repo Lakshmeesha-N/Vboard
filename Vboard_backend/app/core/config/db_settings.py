@@ -13,7 +13,9 @@ class DbSettings(BaseSettings):
     )
     AUTH_REQUIRED: bool = Field(
         default=False,
-        description="When false, all DB/limit checks are skipped (current APK keeps working)",
+        description=(
+            "When false, all DB/limit checks are skipped (current APK keeps working)"
+        ),
     )
 
     # Voice quotas (server-owned, never from the phone)

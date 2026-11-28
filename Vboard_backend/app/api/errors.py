@@ -2,11 +2,28 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from loguru import logger
 
-from app.core.exceptions import AppError, MetaApiError
+from app.core.exceptions import AppError, MetaApiError, UsageLimitedError
 
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Register centralized application exception handlers on FastAPI app."""
+
+    @app.exception_handler(UsageLimitedError)
+    async def usage_limited_handler(
+        request: Request, exc: UsageLimitedError
+    ) -> JSONResponse:
+        # Quota shape is {"error": {...}}, unlike the {"detail": ...} shape
+        # used by every other error. Log numerics only, never user content.
+        logger.warning(
+            "Quota exceeded: path={} status=429 error={}: {}",
+            request.url.path,
+            type(exc).__name__,
+            str(exc),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"error": {"code": "LIMIT_EXCEEDED", "message": str(exc)}},
+        )
 
     @app.exception_handler(AppError)
     async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:

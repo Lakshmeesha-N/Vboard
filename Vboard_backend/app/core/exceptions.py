@@ -59,3 +59,14 @@ class MetaApiError(VboardError):
     ):
         self.status_code = status_code
         super().__init__(message)
+
+
+class UsageLimitedError(AppError):
+    """Raised when an account exceeds its quota (HTTP 429, LIMIT_EXCEEDED)."""
+
+    def __init__(
+        self,
+        message: str = "Weekly quota exceeded",
+        status_code: int = 429,
+    ):
+        super().__init__(message=message, status_code=status_code)

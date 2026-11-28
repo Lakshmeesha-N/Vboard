@@ -14,9 +14,17 @@ from app.services.meta_client import close_meta_client, init_meta_client
 async def lifespan(app: FastAPI):
     await init_meta_client()
     await init_llm_client()
+    # Lazy import: sqlalchemy is only needed when DATABASE_URL is configured.
+    # No-op when unset, so the current APK keeps working without a database.
+    from app.core.config import settings as _settings
+    from app.db.session import close_db as _close_db
+    from app.db.session import init_db as _init_db
+
+    _init_db(_settings.DATABASE_URL)
     yield
     await close_llm_client()
     await close_meta_client()
+    _close_db()
 
 
 app = FastAPI(

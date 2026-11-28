@@ -1,0 +1,196 @@
+"""Quota checks + usage writes for voice and cleanup.
+
+Counts only — never transcripts, box text, audio, or tokens.
+All DB work uses short-lived sessions; failures in background writes
+are logged (numerics only) and never break the client response.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.exceptions import AppError, UsageLimitedError
+from app.db.models import Device, UsageDaily, User
+
+IST = ZoneInfo("Asia/Kolkata")
+
+# In-memory sliding window for the per-minute cap: key -> request timestamps.
+# Single-worker accurate; multi-worker may allow ~N*limit (documented limit).
+_hits: dict[str, list[float]] = {}
+
+
+@dataclass
+class VoiceCtx:
+    user_id: int
+
+
+def count_words(transcript: str) -> int:
+    """Word count from STT text. The text itself is never stored or logged."""
+    return len(transcript.split())
+
+
+def week_monday_ist(now: datetime | None = None) -> date:
+    """Monday (Asia/Kolkata) that starts the current quota week."""
+    today = (now or datetime.now(timezone.utc)).astimezone(IST).date()
+    return date.fromordinal(today.toordinal() - today.weekday())
+
+
+def _voice_limits(plan: str | None) -> tuple[int, float]:
+    if (plan or "free").lower() == "premium":
+        return settings.PREMIUM_WEEKLY_WORDS, settings.PREMIUM_WEEKLY_AUDIO_S
+    return settings.FREE_WEEKLY_WORDS, settings.FREE_WEEKLY_AUDIO_S
+
+
+def _cleanup_limits(plan: str | None) -> tuple[int, int]:
+    if (plan or "free").lower() == "premium":
+        return settings.PREMIUM_WEEKLY_CLEANUPS, settings.PREMIUM_WEEKLY_CLEANUP_CHARS
+    return settings.FREE_WEEKLY_CLEANUPS, settings.FREE_WEEKLY_CLEANUP_CHARS
+
+
+def resolve_user(session: Session, public_id: str) -> User:
+    """Map JWT sub -> internal user. Plan always comes from this row."""
+    user = session.execute(
+        select(User).where(User.public_id == public_id)
+    ).scalar_one_or_none()
+    if user is None or user.deleted_at is not None:
+        raise AppError("Account not found", status_code=401)
+    return user
+
+
+def check_rate_min(key: str) -> None:
+    """Sliding 60s window: settings.REQ_PER_MIN requests max per key."""
+    now = time.monotonic()
+    window = [t for t in _hits.get(key, []) if now - t < 60.0]
+    if len(window) >= settings.REQ_PER_MIN:
+        _hits[key] = window
+        raise UsageLimitedError("Too many requests, slow down")
+    window.append(now)
+    _hits[key] = window
+
+
+def _week_sums(
+    session: Session, user_id: int, monday: date
+) -> tuple[int, float, int, int]:
+    row = session.execute(
+        select(
+            func.coalesce(func.sum(UsageDaily.words), 0),
+            func.coalesce(func.sum(UsageDaily.audio_seconds), 0.0),
+            func.coalesce(func.sum(UsageDaily.cleanups), 0),
+            func.coalesce(func.sum(UsageDaily.cleanup_chars), 0),
+        ).where(UsageDaily.user_id == user_id, UsageDaily.day >= monday)
+    ).one()
+    return int(row[0]), float(row[1]), int(row[2]), int(row[3])
+
+
+def precheck_voice(public_id: str) -> VoiceCtx:
+    """Auth-on gate for /v1/process + /v1/stream hello. Raises 401/429."""
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        user = resolve_user(session, public_id)
+        check_rate_min(f"voice:{user.id}")
+        max_words, max_audio_s = _voice_limits(user.plan)
+        monday = week_monday_ist()
+        used_words, used_audio_s, _, _ = _week_sums(session, user.id, monday)
+        if used_words >= max_words or used_audio_s >= max_audio_s:
+            raise UsageLimitedError()
+        return VoiceCtx(user_id=user.id)
+
+
+def precheck_cleanup(public_id: str, content_chars: int) -> VoiceCtx:
+    """Auth-on gate for /v1/agent. Raises 401/429."""
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        user = resolve_user(session, public_id)
+        check_rate_min(f"cleanup:{user.id}")
+        max_count, max_chars = _cleanup_limits(user.plan)
+        monday = week_monday_ist()
+        _, _, used_count, used_chars = _week_sums(session, user.id, monday)
+        if used_count >= max_count or used_chars + content_chars > max_chars:
+            raise UsageLimitedError()
+        return VoiceCtx(user_id=user.id)
+
+
+def _today_row(session: Session, user_id: int) -> UsageDaily:
+    today = datetime.now(timezone.utc).astimezone(IST).date()
+    row = session.execute(
+        select(UsageDaily).where(UsageDaily.user_id == user_id, UsageDaily.day == today)
+    ).scalar_one_or_none()
+    if row is None:
+        row = UsageDaily(user_id=user_id, day=today)
+        session.add(row)
+    return row
+
+
+def _touch_device(
+    session: Session,
+    user_id: int,
+    device_id: str | None,
+    app_version: str | None = None,
+) -> None:
+    if not device_id:
+        return
+    dev = session.execute(
+        select(Device).where(Device.device_id == device_id)
+    ).scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    if dev is None:
+        session.add(
+            Device(
+                user_id=user_id,
+                device_id=device_id,
+                app_version=app_version,
+                last_seen=now,
+            )
+        )
+    else:
+        dev.user_id = user_id
+        dev.last_seen = now
+        if app_version:
+            dev.app_version = app_version
+
+
+def record_voice(
+    user_id: int,
+    words: int,
+    audio_seconds: float,
+    device_id: str | None = None,
+) -> None:
+    """Background write after the response. Never raises to the client."""
+    from loguru import logger
+
+    from app.db.session import session_scope
+
+    try:
+        with session_scope() as session:
+            row = _today_row(session, user_id)
+            row.words += max(words, 0)
+            row.audio_seconds += max(audio_seconds, 0.0)
+            _touch_device(session, user_id, device_id)
+    except Exception as exc:
+        logger.warning(
+            "Usage write failed: words={} error={}", words, type(exc).__name__
+        )
+
+
+def record_cleanup(user_id: int, content_chars: int) -> None:
+    """Background write for /v1/agent. Never raises to the client."""
+    from loguru import logger
+
+    from app.db.session import session_scope
+
+    try:
+        with session_scope() as session:
+            row = _today_row(session, user_id)
+            row.cleanups += 1
+            row.cleanup_chars += max(content_chars, 0)
+    except Exception as exc:
+        logger.warning("Cleanup write failed: error={}", type(exc).__name__)

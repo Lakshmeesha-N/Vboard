@@ -94,7 +94,9 @@ async def stream_endpoint(websocket: WebSocket) -> None:
     box_text = start.get("box_text") or ""
     languages_raw = start.get("languages")
     app_name = start.get("app")
-    if not isinstance(box_text, str) or not isinstance(languages_raw, (str, type(None))):
+    if not isinstance(box_text, str) or not isinstance(
+        languages_raw, (str, type(None))
+    ):
         await _send_error(websocket, _CODE_BAD_REQUEST, "Invalid start fields")
         await websocket.close(code=_CODE_BAD_REQUEST)
         return
@@ -107,6 +109,35 @@ async def stream_endpoint(websocket: WebSocket) -> None:
         await websocket.close(code=_CODE_BAD_REQUEST)
         return
     parsed_langs = parse_languages(languages_raw)
+
+    # Accounts gate: skipped entirely when AUTH_REQUIRED=false.
+    # Lazy imports keep the app bootable without jwt/sqlalchemy installed.
+    voice_ctx = None
+    if settings.AUTH_REQUIRED:
+        from app.core.exceptions import AppError, UsageLimitedError
+        from app.services import auth_service, usage_service
+
+        try:
+            token = auth_service.extract_bearer(
+                websocket.headers.get("authorization")
+            )
+            if not token:
+                raise AppError("Missing bearer token", status_code=401)
+            voice_ctx = usage_service.precheck_voice(
+                auth_service.verify_access_token(token)
+            )
+        except UsageLimitedError as exc:
+            await _send_error(
+                websocket,
+                _CODE_RATE_LIMITED,
+                str(exc) or "Weekly quota exceeded",
+            )
+            await websocket.close(code=_CODE_RATE_LIMITED)
+            return
+        except AppError as exc:
+            await _send_error(websocket, _CODE_BAD_REQUEST, str(exc))
+            await websocket.close(code=_CODE_BAD_REQUEST)
+            return
 
     # --- 2. Provider --------------------------------------------------------
     provider = get_stt_provider()
@@ -260,6 +291,16 @@ async def stream_endpoint(websocket: WebSocket) -> None:
         )
     except (RuntimeError, WebSocketDisconnect):
         return
+    # Counts-only write after the final frame is delivered; never raises.
+    if voice_ctx is not None:
+        from app.services import usage_service
+
+        usage_service.record_voice(
+            voice_ctx.user_id,
+            usage_service.count_words(final_text),
+            len(forwarded) / _bytes_per_second(sample_rate),
+            device_id if isinstance(device_id, str) else None,
+        )
     await websocket.close()
 
 

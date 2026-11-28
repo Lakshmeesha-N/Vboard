@@ -1,7 +1,16 @@
 import time
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    UploadFile,
+    status,
+)
 from loguru import logger
 
 from app.core.config import settings
@@ -18,6 +27,8 @@ router = APIRouter()
 
 @router.post("/process", response_model=ProcessResponse)
 async def process_audio(
+    request: Request,
+    background_tasks: BackgroundTasks,
     audio: UploadFile = File(..., description="16-bit PCM mono WAV audio file"),
     languages: Optional[str] = Form(None),
     context_text: Optional[str] = Form(None),
@@ -55,6 +66,20 @@ async def process_audio(
     validate_context_text(context_text)
     parsed_langs = parse_languages(languages)
 
+    # Accounts gate: skipped entirely when AUTH_REQUIRED=false (current APK path).
+    # Lazy imports keep the app bootable without jwt/sqlalchemy installed.
+    voice_ctx = None
+    if settings.AUTH_REQUIRED:
+        from app.core.exceptions import AppError
+        from app.services import auth_service, usage_service
+
+        token = auth_service.extract_bearer(request.headers.get("authorization"))
+        if not token:
+            raise AppError("Missing bearer token", status_code=401)
+        voice_ctx = usage_service.precheck_voice(
+            auth_service.verify_access_token(token)
+        )
+
     result = await pipeline.run(
         wav_bytes,
         languages=parsed_langs,
@@ -62,6 +87,18 @@ async def process_audio(
         context_text=context_text or "",
         app=app,
     )
+
+    # Counts-only write after the result exists; runs after the response.
+    if voice_ctx is not None:
+        from app.services import usage_service
+
+        background_tasks.add_task(
+            usage_service.record_voice,
+            voice_ctx.user_id,
+            usage_service.count_words(result.transcript),
+            result.audio_duration_ms / 1000.0,
+            device_id,
+        )
 
     # Always log timing numbers with device_id (numbers and reason codes only)
     t = result.timings_ms
