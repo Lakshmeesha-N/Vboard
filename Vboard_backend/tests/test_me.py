@@ -275,3 +275,84 @@ async def test_patch_me_no_token_401(db, monkeypatch):
         from app.db.models import User as _User
 
         assert session.query(_User).first().name == "Test User"
+
+
+@pytest.mark.asyncio
+async def test_delete_me_wipes_account(db, monkeypatch):
+    """204: soft-deleted, tokens revoked, usage rows and devices gone."""
+    from app.db.models import Device as _Device
+    from app.db.models import RefreshToken as _Refresh
+    from app.db.models import UsageDaily as _Usage
+    from app.db.models import User as _User
+    from app.services.auth_service import hash_refresh_token
+
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+    _add_usage("usr_test1", 0, words=40, cleanups=1)
+
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        user = session.query(_User).filter_by(public_id="usr_test1").one()
+        session.add(
+            _Device(user_id=user.id, device_id="pixel-8", last_seen=None)
+        )
+        session.add(
+            _Refresh(
+                user_id=user.id,
+                device_id="pixel-8",
+                token_hash=hash_refresh_token("live-raw"),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+            )
+        )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.delete(
+            "/v1/me", headers={"Authorization": f"Bearer {_token('usr_test1')}"}
+        )
+
+    assert resp.status_code == 204
+    assert resp.content == b""
+    with session_scope() as session:
+        user = session.query(_User).filter_by(public_id="usr_test1").one()
+        assert user.deleted_at is not None
+        assert session.query(_Usage).filter_by(user_id=user.id).count() == 0
+        assert session.query(_Device).filter_by(user_id=user.id).count() == 0
+        assert (
+            session.query(_Refresh)
+            .filter_by(user_id=user.id)
+            .filter(_Refresh.revoked_at.is_(None))
+            .count()
+            == 0
+        )
+        # Token from the deleted account no longer resolves.
+        resp2 = await client.get(
+            "/v1/me", headers={"Authorization": f"Bearer {_token('usr_test1')}"}
+        )
+        assert resp2.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_delete_me_no_token_401(db, monkeypatch):
+    """No Bearer: 401, account untouched."""
+    from app.db.models import User as _User
+
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.delete("/v1/me")
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Missing bearer token"}
+
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        assert session.query(_User).first().deleted_at is None

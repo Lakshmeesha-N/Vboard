@@ -7,7 +7,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.core.config import settings
 from app.core.exceptions import AppError
@@ -177,6 +177,26 @@ def logout_device(session, user_id: int, device_id=None) -> int:
         .values(revoked_at=datetime.now(timezone.utc))
     )
     return result.rowcount or 0
+
+
+def delete_account(session, user) -> None:
+    """Soft-delete the user, revoke all tokens, wipe usage rows and devices."""
+    from sqlalchemy import delete as sa_delete
+
+    from app.db.models import Device, RefreshToken, UsageDaily
+
+    now = datetime.now(timezone.utc)
+    user.deleted_at = now
+    session.execute(
+        RefreshToken.__table__.update()
+        .where(
+            RefreshToken.user_id == user.id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    session.execute(delete(UsageDaily).where(UsageDaily.user_id == user.id))
+    session.execute(delete(Device).where(Device.user_id == user.id))
 
 
 def logout_all(session, user_id: int) -> int:
