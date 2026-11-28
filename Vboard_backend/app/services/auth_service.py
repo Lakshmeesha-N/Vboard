@@ -7,7 +7,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.exceptions import AppError
@@ -111,7 +111,9 @@ def verify_google_id_token(id_token_str: str) -> dict:
 def google_login(session, id_token_str: str, device_id=None, app_version=None) -> dict:
     """Find-or-create user by google_sub, upsert device, issue token pair.
 
-    Stores only the refresh-token hash. Returns the response payload dict.
+    A soft-deleted account signing in again is reactivated on its SAME row,
+    so weekly usage counts carry over instead of resetting. Stores only the
+    refresh-token hash. Returns the response payload dict.
     """
     from app.db.models import RefreshToken, User
     from app.services import usage_service
@@ -120,19 +122,17 @@ def google_login(session, id_token_str: str, device_id=None, app_version=None) -
     user = session.execute(
         select(User).where(User.google_sub == payload["sub"])
     ).scalar_one_or_none()
-    if user is not None and user.deleted_at is not None:
-        raise AppError("Account not found", status_code=401)
     if user is None:
         user = session.execute(
             select(User).where(User.email == payload["email"])
         ).scalar_one_or_none()
-        if user is not None and user.deleted_at is not None:
-            raise AppError("Account not found", status_code=401)
         if user is None:
             user = User(plan="free")
             session.add(user)
             session.flush()
         user.google_sub = payload["sub"]
+    if user.deleted_at is not None:
+        user.deleted_at = None  # reactivated: usage rows were kept, counts carry over
     user.email = payload["email"]
     if payload.get("name"):
         user.name = payload["name"]
@@ -180,10 +180,14 @@ def logout_device(session, user_id: int, device_id=None) -> int:
 
 
 def delete_account(session, user) -> None:
-    """Soft-delete the user, revoke all tokens, wipe usage rows and devices."""
+    """Soft-delete the user, revoke all tokens, wipe devices.
+
+    Usage rows are KEPT (counts only, no PII) so a re-login on the same
+    account reactivates with weekly counts carried over, not reset.
+    """
     from sqlalchemy import delete as sa_delete
 
-    from app.db.models import Device, RefreshToken, UsageDaily
+    from app.db.models import Device, RefreshToken
 
     now = datetime.now(timezone.utc)
     user.deleted_at = now
@@ -195,8 +199,7 @@ def delete_account(session, user) -> None:
         )
         .values(revoked_at=now)
     )
-    session.execute(delete(UsageDaily).where(UsageDaily.user_id == user.id))
-    session.execute(delete(Device).where(Device.user_id == user.id))
+    session.execute(sa_delete(Device).where(Device.user_id == user.id))
 
 
 def logout_all(session, user_id: int) -> int:

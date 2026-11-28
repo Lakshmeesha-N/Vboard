@@ -107,6 +107,9 @@ async def logout_everywhere(request: Request):
     if not token:
         raise AppError("Missing bearer token", status_code=401)
 
+    client_ip = request.client.host if request.client else "unknown"
+    usage_service.check_rate_min(f"auth:{client_ip}")
+
     from app.db.session import session_scope
 
     with session_scope() as session:

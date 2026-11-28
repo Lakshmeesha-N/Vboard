@@ -53,6 +53,12 @@ def _bad_verifier(token, request, audience):
     raise ValueError("bad token")
 
 
+def _today():
+    from zoneinfo import ZoneInfo
+
+    return datetime.now(timezone.utc).astimezone(ZoneInfo("Asia/Kolkata")).date()
+
+
 async def _post(client, body):
     return await client.post("/v1/auth/google", json=body)
 
@@ -191,3 +197,61 @@ async def test_google_login_unconfigured_501(db, monkeypatch):
 
     assert resp.status_code == 501
     assert resp.json() == {"detail": "Google login is not configured"}
+
+
+@pytest.mark.asyncio
+async def test_relogin_after_delete_carries_usage(db, monkeypatch):
+    """Deleted user signing in again reactivates on the SAME row; counts kept."""
+    import google.oauth2.id_token
+
+    from app.db.models import UsageDaily as _Usage
+    from app.db.models import User as _User
+    from app.db.session import session_scope
+
+    monkeypatch.setattr(
+        google.oauth2.id_token, "verify_oauth2_token", _fake_verifier(FAKE_PAYLOAD)
+    )
+    with session_scope() as session:
+        session.add(
+            User(
+                public_id="usr_relogin",
+                google_sub="google-sub-123",
+                email="gio@example.com",
+                name="Gio",
+                plan="free",
+            )
+        )
+        session.flush()
+        user = session.query(_User).filter_by(public_id="usr_relogin").one()
+        session.add(_Usage(user_id=user.id, day=_today(), words=100, cleanups=2))
+
+    access = jwt.encode(
+        {
+            "sub": "usr_relogin",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=60),
+        },
+        TEST_SECRET,
+        algorithm="HS256",
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        gone = await client.delete(
+            "/v1/me", headers={"Authorization": f"Bearer {access}"}
+        )
+        assert gone.status_code == 204
+        # Same Google account signs in again: reactivated, not rejected.
+        back = await _post(client, {"id_token": "x", "device_id": "pixel-8"})
+        assert back.status_code == 200
+        assert back.json()["user"]["id"] == "usr_relogin"
+        # Weekly counts carried over, not reset.
+        me = await client.get(
+            "/v1/me",
+            headers={"Authorization": f"Bearer {back.json()['access_token']}"},
+        )
+        assert me.status_code == 200
+        assert me.json()["voice"]["words_used"] == 100
+        assert me.json()["cleanup"]["used"] == 2
+        assert me.json()["streak_days"] >= 1

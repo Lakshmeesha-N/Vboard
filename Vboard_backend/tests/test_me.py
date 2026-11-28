@@ -279,7 +279,7 @@ async def test_patch_me_no_token_401(db, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_delete_me_wipes_account(db, monkeypatch):
-    """204: soft-deleted, tokens revoked, usage rows and devices gone."""
+    """204: soft-deleted, tokens revoked, devices gone, usage rows KEPT."""
     from app.db.models import Device as _Device
     from app.db.models import RefreshToken as _Refresh
     from app.db.models import UsageDaily as _Usage
@@ -319,7 +319,9 @@ async def test_delete_me_wipes_account(db, monkeypatch):
     with session_scope() as session:
         user = session.query(_User).filter_by(public_id="usr_test1").one()
         assert user.deleted_at is not None
-        assert session.query(_Usage).filter_by(user_id=user.id).count() == 0
+        # Usage rows are kept (counts only) so a re-login carries counts over.
+        row = session.query(_Usage).filter_by(user_id=user.id).one()
+        assert (row.words, row.cleanups) == (40, 1)
         assert session.query(_Device).filter_by(user_id=user.id).count() == 0
         assert (
             session.query(_Refresh)

@@ -57,7 +57,7 @@ async def update_me_name(payload: MeNameUpdate, request: Request) -> MeResponse:
 
 @router.delete("/me", status_code=204)
 async def delete_me(request: Request):
-    """Soft-delete the account: revoke all tokens, wipe usage rows and devices."""
+    """Soft-delete the account: revoke all tokens, wipe devices, keep usage counts."""
     # Lazy imports keep the app bootable without jwt/sqlalchemy installed.
     from app.core.exceptions import AppError
     from app.services import auth_service, usage_service
