@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+
 import jwt
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.exceptions import AppError
@@ -42,3 +47,177 @@ def verify_access_token(token: str) -> str:
     if not sub or not isinstance(sub, str):
         raise AppError("Invalid token", status_code=401)
     return sub
+
+
+def mint_access_token(public_id: str) -> tuple[str, int]:
+    """Sign a short-lived access JWT for `sub`=public_id. Returns (token, expires_in_s)."""
+    if not settings.JWT_SECRET:
+        raise AppError("Authentication is not configured", status_code=501)
+    expires_in = settings.JWT_ACCESS_MINUTES * 60
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": public_id,
+            "iat": now,
+            "exp": now + timedelta(seconds=expires_in),
+        },
+        settings.JWT_SECRET,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+    return token, expires_in
+
+
+def _as_aware(dt: datetime) -> datetime:
+    """SQLite returns naive datetimes; Postgres returns aware. Normalize."""
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def hash_refresh_token(raw: str) -> str:
+    """SHA-256 hex of a refresh token. Only the hash is ever persisted."""
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def new_refresh_token() -> tuple[str, str]:
+    """Return (raw_token, token_hash). The raw value leaves the server once."""
+    raw = secrets.token_urlsafe(48)
+    return raw, hash_refresh_token(raw)
+
+
+def verify_google_id_token(id_token_str: str) -> dict:
+    """Verify a Google ID token: signature, expiry, audience, verified email.
+
+    Returns the token payload (sub, email, name). Raises AppError 401.
+    Never logs the token.
+    """
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token as google_id_token
+
+    audience = settings.GOOGLE_CLIENT_ID
+    if not audience:
+        raise AppError("Google login is not configured", status_code=501)
+    try:
+        payload = google_id_token.verify_oauth2_token(
+            id_token_str, google_requests.Request(), audience
+        )
+    except ValueError:
+        raise AppError("Invalid Google token", status_code=401)
+    if not payload.get("email_verified"):
+        raise AppError("Google email is not verified", status_code=401)
+    if not payload.get("sub") or not payload.get("email"):
+        raise AppError("Invalid Google token", status_code=401)
+    return payload
+
+
+def google_login(session, id_token_str: str, device_id=None, app_version=None) -> dict:
+    """Find-or-create user by google_sub, upsert device, issue token pair.
+
+    Stores only the refresh-token hash. Returns the response payload dict.
+    """
+    from app.db.models import RefreshToken, User
+    from app.services import usage_service
+
+    payload = verify_google_id_token(id_token_str)
+    user = session.execute(
+        select(User).where(User.google_sub == payload["sub"])
+    ).scalar_one_or_none()
+    if user is not None and user.deleted_at is not None:
+        raise AppError("Account not found", status_code=401)
+    if user is None:
+        user = session.execute(
+            select(User).where(User.email == payload["email"])
+        ).scalar_one_or_none()
+        if user is not None and user.deleted_at is not None:
+            raise AppError("Account not found", status_code=401)
+        if user is None:
+            user = User(plan="free")
+            session.add(user)
+            session.flush()
+        user.google_sub = payload["sub"]
+    user.email = payload["email"]
+    if payload.get("name"):
+        user.name = payload["name"]
+    session.flush()
+
+    usage_service.upsert_device(session, user.id, device_id, app_version)
+
+    raw_refresh, refresh_hash = new_refresh_token()
+    session.add(
+        RefreshToken(
+            user_id=user.id,
+            device_id=device_id,
+            token_hash=refresh_hash,
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(days=settings.REFRESH_TOKEN_DAYS),
+        )
+    )
+    session.flush()
+
+    access_token, expires_in = mint_access_token(user.public_id)
+    return {
+        "access_token": access_token,
+        "refresh_token": raw_refresh,
+        "expires_in": expires_in,
+        "user": {"id": user.public_id, "email": user.email, "name": user.name},
+    }
+
+
+def refresh_session(session, raw_token: str, device_id=None) -> dict:
+    """Rotate a refresh token: revoke the old row, issue a new pair.
+
+    Reuse of a revoked token revokes that device's whole session.
+    Raises AppError 401 on invalid/expired/revoked tokens. Never logs tokens.
+    """
+    from app.db.models import RefreshToken, User
+
+    row = session.execute(
+        select(RefreshToken).where(
+            RefreshToken.token_hash == hash_refresh_token(raw_token)
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise AppError("Invalid refresh token", status_code=401)
+    if row.revoked_at is not None:
+        # Reuse detected: burn the whole device session, force re-login.
+        session.execute(
+            RefreshToken.__table__.update()
+            .where(
+                RefreshToken.user_id == row.user_id,
+                RefreshToken.device_id == row.device_id,
+                RefreshToken.revoked_at.is_(None),
+            )
+            .values(revoked_at=datetime.now(timezone.utc))
+        )
+        raise AppError("Session revoked, please log in again", status_code=401)
+    if _as_aware(row.expires_at) <= datetime.now(timezone.utc):
+        raise AppError("Refresh token has expired", status_code=401)
+    if (
+        device_id
+        and row.device_id
+        and device_id != row.device_id
+    ):
+        raise AppError("Invalid refresh token", status_code=401)
+
+    user = session.get(User, row.user_id)
+    if user is None or user.deleted_at is not None:
+        raise AppError("Account not found", status_code=401)
+
+    row.revoked_at = datetime.now(timezone.utc)
+    raw_refresh, refresh_hash = new_refresh_token()
+    session.add(
+        RefreshToken(
+            user_id=user.id,
+            device_id=row.device_id,
+            token_hash=refresh_hash,
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(days=settings.REFRESH_TOKEN_DAYS),
+        )
+    )
+    session.flush()
+
+    access_token, expires_in = mint_access_token(user.public_id)
+    return {
+        "access_token": access_token,
+        "refresh_token": raw_refresh,
+        "expires_in": expires_in,
+        "user": {"id": user.public_id, "email": user.email, "name": user.name},
+    }
