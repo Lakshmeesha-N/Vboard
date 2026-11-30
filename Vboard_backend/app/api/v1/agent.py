@@ -81,5 +81,4 @@ async def handle_agent(
 
     return AgentResponse(
         text=res.text,
-        timing_ms=res.elapsed_ms,
     )
