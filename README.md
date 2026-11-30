@@ -108,6 +108,26 @@ cd Vboard_backend
 python -m uvicorn app.main:app        # → http://localhost:8000
 ```
 
+### 1b. Backend with Docker (hackathon / judges)
+
+```bash
+cp Vboard_backend/.env.example Vboard_backend/.env   # then set META_API_KEY (never commit .env)
+docker compose up --build                             # → http://localhost:8000
+```
+
+No database needed: `/v1/process` + `/v1/agent` work with `DATABASE_URL` unset (auth endpoints reply "not configured").
+
+**Environment variables** (all listed in `Vboard_backend/.env.example`):
+
+| Variable | Required | What it does |
+|---|---|---|
+| `META_API_KEY` | yes | Meta Muse STT + Spark LLM calls |
+| `META_BASE_URL` | no | Defaults to `https://api.meta.ai/v1` |
+| `STT_PROVIDER` / `LLM_PROVIDER` | no | Default `meta`; e.g. `sarvam`, `openai`, `groq`, `google` |
+| `SARVAM_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` / `GROQ_API_KEY` | only if that provider is selected | Provider keys |
+| `DATABASE_URL` | no | Unset = auth off; set = enables `/v1/auth`, `/v1/me` |
+| `DEBUG` | no | `True` exposes per-stage timings in responses |
+
 ```bash
 # needs META_API_KEY in .env (never commit it)
 pytest tests/test_agent.py -v        # agent suite (fake LLM/search, no network)

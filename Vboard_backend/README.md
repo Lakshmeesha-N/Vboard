@@ -43,11 +43,11 @@ python -m uvicorn app.main:app      # dev server → http://127.0.0.1:8000
 ```bash
 curl -X POST http://localhost:8000/v1/agent -H "Content-Type: application/json" \
   -d '{"content": "i went to market yestraday and buyed some vegitables"}'
-# → corrected text, used_search=false, rounds=1
+# → corrected text
 
 curl -X POST http://localhost:8000/v1/agent -H "Content-Type: application/json" \
   -d '{"content": "@agent\nWrite a professional birthday wish for Anil turning 30"}'
-# → birthday wish text, rounds >= 1
+# → birthday wish text
 ```
 
 **Tests**
@@ -80,7 +80,7 @@ Source: `pyproject.toml` (`[project.scripts]`) + `scripts/`. Run from `Vboard_ba
   - `--url` (default `http://127.0.0.1:8000/v1/process`) · `--dir` (default `eval/audio`) · `--lang` (e.g. `Kannada,English`) · `--only` (filename substring) · `--runs` (default `1`).
 - **eval-llm** — Benchmarks the Spark editing action (`insert`/`replace`/`rewrite`) against `eval/texttest.csv` expected action + text. Reports pass rate, CER, token cost to `eval/results/`. Needs `.env` credentials. No server required.
   - `--csv` (default `eval/texttest.csv`) · `--only` (row id, e.g. `5`) · `--runs` (default `1`) · `--reasoning-effort` (`minimal|low|medium|high|xhigh|max`, overrides `SPARK_REASONING_EFFORT`) · `--show` (print Spark text for failed rows).
-- **voice-test** — Laptop mic tester for the full pipeline: hold hotkey, speak, release to POST to `/v1/process`. Prints transcript + action + box text. Needs mic + `pip install -e ".[devtools]"` (`sounddevice`, `pynput`) and a running server.
+- **voice-test** — Laptop mic tester for the full pipeline: hold hotkey, speak, release to POST to `/v1/process`. Prints action + note + box text. Needs mic + `pip install -e ".[devtools]"` (`sounddevice`, `pynput`) and a running server.
   - `--url` (default `http://127.0.0.1:8000`) · `--rate` (`24000` default or `16000`) · `--lang` (repeatable: `--lang Kannada --lang English`) · `--key` (default `ctrl_r`; modifiers/combos only: `ctrl_r`, `shift_r`, `ctrl+shift`, `scroll_lock`, `pause` — never letter/function keys).
 
 ### voice-test interactive controls
@@ -126,7 +126,7 @@ Anything else prints: `[Unknown command: ... Available: /undo, /clear, /show, /b
 | search timeout | `200` with `note="search_timeout"` |
 | out-of-scope agent task | `200` with the capabilities sentence |
 
-`timings_ms` breakdown only when `DEBUG=True`. Agent loop: ≤2 rounds, 18s total guard; search never retried.
+Responses are slim: `/v1/process` → `{action, note}`, `/v1/agent` → `{text}`, stream final frame → `{type, action, note, cut}`. Per-stage timings and fallback codes stay in the server logs only. Search never retried.
 
 ---
 
@@ -138,4 +138,4 @@ Log numerics only: `rounds`, `elapsed_ms`, token counts, `device_id`, action/fal
 
 ## Config
 
-`app/core/config.py` (`Settings`, from `.env`): `META_API_KEY`, `META_BASE_URL`, audio limits (`MAX_AUDIO_BYTES`, `MIN/MAX_AUDIO_DURATION_S`, `SILENCE_RMS_THRESHOLD`), `DEFAULT_LLM_MODEL` (`muse-spark-1.3`), `SPARK_REASONING_EFFORT` (`minimal`), `AGENT_SEARCH_ENABLED`. Toggles: `DEBUG` (timings exposure), `AGENT_SEARCH_ENABLED` (agent web search).
+`app/core/config.py` (`Settings`, from `.env`): `META_API_KEY`, `META_BASE_URL`, audio limits (`MAX_AUDIO_BYTES`, `MIN/MAX_AUDIO_DURATION_S`, `SILENCE_RMS_THRESHOLD`), `DEFAULT_LLM_MODEL` (`muse-spark-1.3`), `SPARK_REASONING_EFFORT` (`minimal`), `AGENT_SEARCH_ENABLED`. Toggles: `DEBUG`, `AGENT_SEARCH_ENABLED` (agent web search).

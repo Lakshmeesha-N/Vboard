@@ -53,7 +53,8 @@ Use the existing `.venv`; all commands run from this folder.
 
 - `POST /v1/process`: 413 audio > 5MB; 400 empty/invalid audio or bad params.
   STT 429 → 429; STT 500/other → 502 (Spark errors fall back to `insert` of the
-  spoken text instead). `timings_ms` breakdown only when `DEBUG=True`.
+  spoken text instead). Slim 200 shape: `{action, note}` only — timings and
+  fallback codes stay in the server logs.
 - `POST /v1/agent`: 422 content > 10000 chars or bad `device_id`; 429 never
   retried; 502 LLM failure/empty after exactly one retry. Search timeout → 200
   with `note="search_timeout"`. Out-of-scope task → 200 with the capabilities
