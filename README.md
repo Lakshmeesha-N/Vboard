@@ -22,6 +22,12 @@
 |---|---|
 | ![Agent query in WhatsApp](docs/images/image2.png) | ![Agent answer in WhatsApp](docs/images/image3.png) |
 
+| Before — raw transcript in the box | After — one tap on the ring `O` |
+|---|---|
+| ![Raw voice transcript before cleanup](docs/images/before_circle.png) | ![Cleaned text after cleanup](docs/images/after_circle.png) |
+
+**How the before → after works:** voice gives you the left side — a raw transcript, all lowercase, no punctuation (`MY name is harsha i am 22 i lik 3 things solveing a problem…`). One tap on the AI ring sends the box text to `POST /v1/agent`, which takes the **cleanup branch**: it fixes grammar, punctuation, and capitalization — and nothing else (no new facts, language preserved). You get the right side: `My name is Harsha. I am 22. I like 3 things: solving a problem, building AI systems, and mathematics.`
+
 ---
 
 ## Why VBoard exists
@@ -179,7 +185,7 @@ VBoard/
 ├── docs/
 │   ├── architecture-as-built.md ← verified backend behavior (source of truth)
 │   ├── agent-plan.md            ← agent endpoint spec (local-only, gitignored)
-│   └── images/                  ← README screenshots (image.png–image3.png)
+│   └── images/                  ← README screenshots (image*.png, before/after_circle.png)
 ├── Vboard_backend/              ← FastAPI: STT + Spark + agent (see its CLAUDE.md)
 │   ├── app/
 │   │   ├── main.py              ← lifespan (Meta + LLM clients), mounts /v1
