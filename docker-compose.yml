@@ -1,0 +1,15 @@
+# VBoard — hackathon compose. `docker compose up` starts the backend on :8000.
+# No database required: voice (/v1/process) + agent (/v1/agent) work with
+# DATABASE_URL unset. Auth endpoints return "not configured" until a DB is added.
+services:
+  backend:
+    build: ./Vboard_backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: ./Vboard_backend/.env
+        required: false
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8000"
+    restart: unless-stopped
