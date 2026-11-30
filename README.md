@@ -28,6 +28,10 @@
 
 **How the before → after works:** voice gives you the left side — a raw transcript, all lowercase, no punctuation (`MY name is harsha i am 22 i lik 3 things solveing a problem…`). One tap on the AI ring sends the box text to `POST /v1/agent`, which takes the **cleanup branch**: it fixes grammar, punctuation, and capitalization — and nothing else (no new facts, language preserved). You get the right side: `My name is Harsha. I am 22. I like 3 things: solving a problem, building AI systems, and mathematics.`
 
+**Small mode:** when space is tight, the keyboard shrinks to a pill — vertical (docked right) or horizontal (bottom bar) — with mic, cancel, and keyboard keys. Tapping the keyboard icon jumps back to the full keyboard.
+
+![Small mode pills and back-to-full-keyboard navigation](docs/images/docs/images/small-mode.png)
+
 ---
 
 ## Why VBoard exists
