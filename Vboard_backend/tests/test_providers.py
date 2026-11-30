@@ -37,12 +37,17 @@ def test_get_stt_provider_selection(monkeypatch, provider_name, expected_cls):
     monkeypatch.setattr(settings, "STT_PROVIDER", provider_name)
     provider = get_stt_provider()
     assert isinstance(provider, expected_cls)
-    assert isinstance(provider, BaseSTTProvider)
+    assert hasattr(provider, "transcribe")
+    if provider_name.strip().lower() in ("meta", "sarvam"):
+        assert isinstance(provider, BaseSTTProvider)
+    else:
+        # OpenAI Whisper has no realtime endpoint; /v1/stream answers 4502.
+        assert not hasattr(provider, "stream_transcribe")
 
 
 def test_get_stt_provider_invalid_raises(monkeypatch):
     monkeypatch.setattr(settings, "STT_PROVIDER", "unknown_stt")
-    with pytest.raises(ValueError, match="Unknown STT_PROVIDER"):
+    with pytest.raises(ValueError, match="Unknown STT provider"):
         get_stt_provider()
 
 

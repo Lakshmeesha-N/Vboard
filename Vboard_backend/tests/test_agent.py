@@ -44,7 +44,7 @@ async def test_cleanup_default():
                 data["text"]
                 == "I went to the market yesterday and bought some vegetables."
             )
-            assert data["timing_ms"] == 45.2
+            assert set(data.keys()) == {"text"}
 
 
 @pytest.mark.asyncio
@@ -104,7 +104,7 @@ async def test_at_agent_prefix_treated_as_normal_cleanup():
             assert resp.status_code == 200
             data = resp.json()
             assert data["text"] == "@agent, please fix my grammar."
-            assert data["timing_ms"] == 12.3
+            assert set(data.keys()) == {"text"}
             mock_complete.assert_called_once()
 
 

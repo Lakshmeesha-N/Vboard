@@ -1,5 +1,6 @@
 """Streaming tests for MetaSTTProvider using a fake WebSocket server."""
 
+import asyncio
 import json
 
 import pytest
@@ -22,8 +23,12 @@ class FakeNormalClose(ConnectionClosedOK):
 
 
 class FakeRateLimited(ConnectionClosedError):
+    # `code` is a read-only property on modern `websockets` versions, so an
+    # instance attribute cannot be set — a class attribute shadows it.
+    code = 1013
+
     def __init__(self):
-        self.code = 1013
+        pass
 
 
 class FakeWS:
@@ -43,6 +48,9 @@ class FakeWS:
         self.sent.append(msg)
 
     async def recv(self):
+        # Yield to the loop like a real socket would: without this the
+        # receiver task can starve the sender task and no frames get sent.
+        await asyncio.sleep(0)
         if not self.incoming:
             raise AssertionError("fake server ran out of scripted messages")
         msg = self.incoming.pop(0)

@@ -124,9 +124,8 @@ async def process_audio(
         result.reasoning_tokens,
     )
 
-    # Include timings_ms in response only when DEBUG is enabled
-    response_timings = result.timings_ms if settings.DEBUG else None
-
+    # Slim response: action + note only. Timings/fallback details stay
+    # in the server logs above (numbers and reason codes only).
     action_model = None
     if result.action is not None:
         action_model = ActionModel(
@@ -137,11 +136,6 @@ async def process_audio(
         )
 
     return ProcessResponse(
-        transcript=result.transcript,
-        timing_ms=result.timings_ms["total_ms"],
-        audio_duration_ms=result.audio_duration_ms,
         action=action_model,
-        used_fallback=result.used_fallback,
         note=result.fallback_reason,
-        timings_ms=response_timings,
     )

@@ -179,15 +179,15 @@ def evaluate_endpoint(
             return
 
         warmup_json = r_warmup.json()
-        if "timings_ms" not in warmup_json or not warmup_json["timings_ms"]:
+        if set(warmup_json.keys()) != {"action", "note"}:
             print(
-                "\n[WARNING] Server returned no timings_ms. "
-                "Turn on the debug setting (DEBUG=True) on the server."
+                "\n[WARNING] Server returned an unexpected shape. "
+                "Expected slim contract: {action, note}."
             )
             return
 
-        stages_keys = list(warmup_json["timings_ms"].keys())
-        print("Warm-up complete. Stages detected:", stages_keys)
+        print("Warm-up complete. Slim contract confirmed: {action, note}.")
+        print("Per-stage server timings now live only in the server logs.")
 
         records: list[dict[str, Any]] = []
 
@@ -220,84 +220,46 @@ def evaluate_endpoint(
                     continue
 
                 resp_data = resp.json()
-                t_stages = resp_data.get("timings_ms") or {}
-                duration_ms = resp_data.get("audio_duration_ms", 0)
-                read_ms = t_stages.get("read_ms", 0.0)
-                guardrail_ms = t_stages.get("guardrail_ms", 0.0)
-                stt_ms = t_stages.get("stt_ms", 0.0)
-                spark_ms = t_stages.get("spark_ms")
-                server_total_ms = t_stages.get("total_ms", 0.0)
-                network_overhead_ms = max(0.0, client_total_ms - server_total_ms)
+                # Slim contract: {action, note}. Server stage timings now
+                # live only in the server logs; measure client-side here.
+                try:
+                    with wave.open(io.BytesIO(clip_bytes), "rb") as wf:
+                        duration_ms = int(
+                            wf.getnframes() / float(wf.getframerate()) * 1000.0
+                        )
+                except Exception:
+                    duration_ms = 0
+                note = resp_data.get("note")
                 cost = estimate_muse_cost(duration_ms)
-
-                # Check for unmeasured stages: is sum of stages far from server total?
-                spark_val = float(spark_ms) if spark_ms is not None else 0.0
-                sum_stages = read_ms + guardrail_ms + stt_ms + spark_val
-                if abs(sum_stages - server_total_ms) > 20.0 and (
-                    server_total_ms > 0
-                    and abs(sum_stages - server_total_ms) / server_total_ms > 0.15
-                ):
-                    print(
-                        f"  [Notice: {clip_path.name}] Unmeasured stage detected: "
-                        f"sum={sum_stages:.1f}ms vs total={server_total_ms:.1f}ms"
-                    )
 
                 rec: dict[str, Any] = {
                     "clip_name": clip_path.name,
                     "run_idx": run_idx,
                     "audio_duration_ms": duration_ms,
                     "client_total_ms": round(client_total_ms, 2),
-                    "read_ms": round(read_ms, 2),
-                    "guardrail_ms": round(guardrail_ms, 2),
-                    "stt_ms": round(stt_ms, 2),
+                    "note": note,
+                    "estimated_cost_usd": round(cost, 6),
                 }
-                if spark_ms is not None:
-                    rec["spark_ms"] = round(float(spark_ms), 2)
-                rec.update(
-                    {
-                        "server_total_ms": round(server_total_ms, 2),
-                        "network_overhead_ms": round(network_overhead_ms, 2),
-                        "estimated_cost_usd": round(cost, 6),
-                    }
-                )
                 records.append(rec)
 
-                spark_str = (
-                    f"Spark: {float(spark_ms):5.1f}ms | "
-                    if spark_ms is not None
-                    else ""
-                )
+                note_str = f"Note: {note} | " if note else ""
                 print(
                     f"[{clip_idx}/{len(wav_files)}] {clip_path.name:<20} "
                     f"Client: {client_total_ms:6.1f}ms | "
-                    f"Read: {read_ms:5.1f}ms | "
-                    f"Guard: {guardrail_ms:5.1f}ms | "
-                    f"STT: {stt_ms:6.1f}ms | "
-                    f"{spark_str}"
-                    f"Net: {network_overhead_ms:5.1f}ms"
+                    f"{note_str}"
+                    f"Audio: {duration_ms}ms"
                 )
 
         # Write results to CSV (strictly numbers only, NO audio or text)
         if records:
-            has_spark = any("spark_ms" in r for r in records)
             fieldnames = [
                 "clip_name",
                 "run_idx",
                 "audio_duration_ms",
                 "client_total_ms",
-                "read_ms",
-                "guardrail_ms",
-                "stt_ms",
+                "note",
+                "estimated_cost_usd",
             ]
-            if has_spark:
-                fieldnames.append("spark_ms")
-            fieldnames.extend(
-                [
-                    "server_total_ms",
-                    "network_overhead_ms",
-                    "estimated_cost_usd",
-                ]
-            )
             with open(csv_path, mode="w", newline="", encoding="utf-8") as f:
                 writer = csv.DictWriter(f, fieldnames=fieldnames)
                 writer.writeheader()
@@ -311,23 +273,9 @@ def evaluate_endpoint(
             print("=" * 80)
 
             stages = [
-                ("read_ms", [r["read_ms"] for r in records]),
-                ("guardrail_ms", [r["guardrail_ms"] for r in records]),
-                ("stt_ms", [r["stt_ms"] for r in records]),
+                ("audio_duration_ms", [r["audio_duration_ms"] for r in records]),
+                ("client_total_ms", [r["client_total_ms"] for r in records]),
             ]
-            if has_spark:
-                spark_vals = [r["spark_ms"] for r in records if "spark_ms" in r]
-                stages.append(("spark_ms", spark_vals))
-            stages.extend(
-                [
-                    ("server_total_ms", [r["server_total_ms"] for r in records]),
-                    (
-                        "network_overhead_ms",
-                        [r["network_overhead_ms"] for r in records],
-                    ),
-                    ("client_total_ms", [r["client_total_ms"] for r in records]),
-                ]
-            )
 
             client_avg = sum(r["client_total_ms"] for r in records) / len(records)
 

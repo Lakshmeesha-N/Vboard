@@ -12,5 +12,4 @@ class AgentRequest(BaseModel):
 
 class AgentResponse(BaseModel):
     text: str  # never empty
-    timing_ms: float
 

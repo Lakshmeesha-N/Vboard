@@ -1,5 +1,6 @@
 """Streaming tests for SarvamSTTProvider using a fake WebSocket server (no network)."""
 
+import asyncio
 import base64
 import json
 
@@ -28,6 +29,9 @@ class FakeWS:
         self.sent.append(msg)
 
     async def recv(self):
+        # Yield to the loop like a real socket would: without this the
+        # receiver task can starve the sender task and no frames get sent.
+        await asyncio.sleep(0)
         if not self.incoming:
             raise AssertionError("fake server ran out of scripted messages")
         msg = self.incoming.pop(0)

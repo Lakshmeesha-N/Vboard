@@ -286,11 +286,9 @@ class VoiceTestApp:
             return
 
         resp_data = res.json()
-        transcript = resp_data.get("transcript", "")
+        # Slim contract: {action, note}. Timings live in the server logs.
         action = resp_data.get("action")
-        used_fallback = resp_data.get("used_fallback", False)
         note = resp_data.get("note")
-        timings = resp_data.get("timings_ms") or {}
 
         # Save previous state to undo stack before applying
         self.undo_stack.append(self.box)
@@ -298,18 +296,8 @@ class VoiceTestApp:
 
         action_type = action.get("action") if action else "null"
         print("--------------------------------------------------")
-        print(f"STT Transcript: \"{transcript}\"")
         print(f"Action:         {action_type}")
-        print(f"Used Fallback:  {used_fallback}")
         print(f"Note:           {note or 'none'}")
-        if timings:
-            print(
-                f"Timings:       read={timings.get('read_ms', 0):.1f}ms | "
-                f"guardrail={timings.get('guardrail_ms', 0):.1f}ms | "
-                f"stt={timings.get('stt_ms', 0):.1f}ms | "
-                f"spark={timings.get('spark_ms', 0):.1f}ms | "
-                f"server_total={timings.get('total_ms', 0):.1f}ms"
-            )
         print(f"Round-trip:    {round_trip_ms:.1f}ms")
         print(f"Box Text:      \"{self.box}\"")
         print("--------------------------------------------------")

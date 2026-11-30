@@ -1,8 +1,10 @@
 """POST /v1/auth/google tests: fake Google verifier, temp SQLite, no network."""
 
 import hashlib
+from datetime import datetime, timedelta, timezone
 
 import httpx
+import jwt
 import pytest
 
 from app.core.config import settings

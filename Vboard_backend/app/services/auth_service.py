@@ -234,6 +234,8 @@ def refresh_session(session, raw_token: str, device_id=None) -> dict:
         raise AppError("Invalid refresh token", status_code=401)
     if row.revoked_at is not None:
         # Reuse detected: burn the whole device session, force re-login.
+        # Commit BEFORE raising: the caller's session_scope() rolls back
+        # on exception, which would otherwise undo this revocation.
         session.execute(
             RefreshToken.__table__.update()
             .where(
@@ -243,6 +245,7 @@ def refresh_session(session, raw_token: str, device_id=None) -> dict:
             )
             .values(revoked_at=datetime.now(timezone.utc))
         )
+        session.commit()
         raise AppError("Session revoked, please log in again", status_code=401)
     if _as_aware(row.expires_at) <= datetime.now(timezone.utc):
         raise AppError("Refresh token has expired", status_code=401)

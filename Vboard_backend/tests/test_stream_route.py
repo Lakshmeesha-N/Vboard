@@ -87,9 +87,9 @@ def test_stream_happy_path():
     assert received[0] == {"type": "partial", "text": "hel"}
     final = received[-1]
     assert final["type"] == "final"
-    assert final["transcript"] == "hello"
+    assert set(final.keys()) == {"type", "action", "note", "cut"}
     assert final["action"]["action"] == "insert"
-    assert final["used_fallback"] is False
+    assert final["note"] is None
     assert final["cut"] is False
     assert provider.received_chunks == [LOUD_CHUNK] * 12
     assert provider.received_languages == ["Kannada"]

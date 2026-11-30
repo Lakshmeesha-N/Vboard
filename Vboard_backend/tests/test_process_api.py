@@ -61,16 +61,13 @@ async def test_process_valid_16k_success(valid_16k_wav):
 
     assert resp.status_code == 200
     data = resp.json()
-    assert data["transcript"] == "Hello world"
-    assert data["timing_ms"] >= 0
-    assert data["audio_duration_ms"] == 1000
+    assert set(data.keys()) == {"action", "note"}
     assert data["action"] == {
         "action": "insert",
         "text": "default text",
         "find": "",
         "which": "last",
     }
-    assert data["used_fallback"] is False
     assert data["note"] is None
     mock_transcribe.assert_awaited_once()
 
@@ -95,9 +92,8 @@ async def test_process_valid_24k_success(valid_24k_wav):
 
     assert resp.status_code == 200
     data = resp.json()
-    assert data["transcript"] == "ನಮಸ್ಕಾರ"
-    assert data["timing_ms"] >= 0
-    assert data["audio_duration_ms"] == 1000
+    assert set(data.keys()) == {"action", "note"}
+    assert data["note"] is None
     mock_transcribe.assert_awaited_once()
 
 
@@ -393,14 +389,16 @@ async def test_process_unhandled_exception_returns_500(valid_16k_wav, caplog):
 
 
 @pytest.mark.asyncio
-async def test_process_timings_included_when_debug_true(valid_16k_wav):
+@pytest.mark.parametrize("debug_flag", [True, False])
+async def test_process_never_exposes_timings_or_transcript(valid_16k_wav, debug_flag):
+    """Slim contract: only action + note, even when DEBUG=True (timings stay in logs)."""
     mock_result = TranscriptionResult(
         transcript="Debug check",
         elapsed_ms=50.0,
         audio_duration_ms=1000,
     )
 
-    with patch("app.core.config.settings.DEBUG", True):
+    with patch("app.core.config.settings.DEBUG", debug_flag):
         with patch(
             "app.services.stt_service.transcribe",
             new=AsyncMock(return_value=mock_result),
@@ -414,48 +412,7 @@ async def test_process_timings_included_when_debug_true(valid_16k_wav):
 
     assert resp.status_code == 200
     data = resp.json()
-    assert "timings_ms" in data
-    assert data["timings_ms"] is not None
-    assert "read_ms" in data["timings_ms"]
-    assert "guardrail_ms" in data["timings_ms"]
-    assert "stt_ms" in data["timings_ms"]
-    assert "spark_ms" in data["timings_ms"]
-    assert "total_ms" in data["timings_ms"]
-    assert (
-        data["timings_ms"]["total_ms"]
-        >= round(
-            data["timings_ms"]["guardrail_ms"]
-            + data["timings_ms"]["stt_ms"]
-            + data["timings_ms"]["spark_ms"],
-            2,
-        )
-        - 0.01
-    )
-
-
-@pytest.mark.asyncio
-async def test_process_timings_omitted_when_debug_false(valid_16k_wav):
-    mock_result = TranscriptionResult(
-        transcript="Debug check",
-        elapsed_ms=50.0,
-        audio_duration_ms=1000,
-    )
-
-    with patch("app.core.config.settings.DEBUG", False):
-        with patch(
-            "app.services.stt_service.transcribe",
-            new=AsyncMock(return_value=mock_result),
-        ):
-            transport = httpx.ASGITransport(app=app)
-            async with httpx.AsyncClient(
-                transport=transport, base_url="http://test"
-            ) as client:
-                files = {"audio": ("audio.wav", valid_16k_wav, "audio/wav")}
-                resp = await client.post("/v1/process", files=files)
-
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data.get("timings_ms") is None
+    assert set(data.keys()) == {"action", "note"}
 
 
 # ---- New Spark Wire Tests ----
@@ -506,13 +463,13 @@ async def test_process_actions_insert_replace_rewrite(
 
     assert resp.status_code == 200
     data = resp.json()
+    assert set(data.keys()) == {"action", "note"}
     assert data["action"] == {
         "action": action_type,
         "text": action_text,
         "find": action_find,
         "which": "last",
     }
-    assert data["used_fallback"] is False
     assert data["note"] is None
 
 
@@ -553,7 +510,7 @@ async def test_process_spark_fallback_gives_http_200_with_insert_and_note(
 
     assert resp.status_code == 200
     data = resp.json()
-    assert data["used_fallback"] is True
+    assert set(data.keys()) == {"action", "note"}
     assert data["note"] == "spark_error"
     assert data["action"] == {
         "action": "insert",
@@ -596,8 +553,8 @@ async def test_process_find_not_found_gives_null_action_and_note(valid_16k_wav):
 
     assert resp.status_code == 200
     data = resp.json()
+    assert set(data.keys()) == {"action", "note"}
     assert data["action"] is None
-    assert data["used_fallback"] is True
     assert data["note"] == "find_not_found"
 
 
@@ -634,8 +591,8 @@ async def test_process_empty_speech_gives_null_action(valid_16k_wav):
 
     assert resp.status_code == 200
     data = resp.json()
+    assert set(data.keys()) == {"action", "note"}
     assert data["action"] is None
-    assert data["used_fallback"] is False
     assert data["note"] == "empty_speech"
 
 
@@ -680,7 +637,9 @@ async def test_process_context_text_reaches_action_service_and_not_logged(
                 resp = await c.post("/v1/process", files=files, data=data)
 
         assert resp.status_code == 200
-        mock_action_process.assert_awaited_once_with("voice words", secret_box_context)
+        mock_action_process.assert_awaited_once_with(
+            "voice words", secret_box_context, app=None
+        )
         assert secret_box_context not in caplog.text
         assert "spark_ms=" in caplog.text
     finally:

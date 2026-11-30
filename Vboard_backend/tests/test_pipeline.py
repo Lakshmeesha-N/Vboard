@@ -44,7 +44,7 @@ async def test_pipeline_run_success_and_timings():
         )
 
     mock_transcribe.assert_awaited_once_with(wav_bytes, languages=["Kannada"])
-    mock_process.assert_awaited_once_with("Test pipeline", "box context")
+    mock_process.assert_awaited_once_with("Test pipeline", "box context", app=None)
 
     assert res.transcript == "Test pipeline"
     assert res.audio_duration_ms == 1000

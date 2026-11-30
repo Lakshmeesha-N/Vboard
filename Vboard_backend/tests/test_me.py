@@ -313,9 +313,14 @@ async def test_delete_me_wipes_account(db, monkeypatch):
         resp = await client.delete(
             "/v1/me", headers={"Authorization": f"Bearer {_token('usr_test1')}"}
         )
+        assert resp.status_code == 204
+        assert resp.content == b""
+        # Token from the deleted account no longer resolves.
+        resp2 = await client.get(
+            "/v1/me", headers={"Authorization": f"Bearer {_token('usr_test1')}"}
+        )
+        assert resp2.status_code == 401
 
-    assert resp.status_code == 204
-    assert resp.content == b""
     with session_scope() as session:
         user = session.query(_User).filter_by(public_id="usr_test1").one()
         assert user.deleted_at is not None
@@ -330,11 +335,6 @@ async def test_delete_me_wipes_account(db, monkeypatch):
             .count()
             == 0
         )
-        # Token from the deleted account no longer resolves.
-        resp2 = await client.get(
-            "/v1/me", headers={"Authorization": f"Bearer {_token('usr_test1')}"}
-        )
-        assert resp2.status_code == 401
 
 
 @pytest.mark.asyncio

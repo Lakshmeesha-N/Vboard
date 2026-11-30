@@ -282,9 +282,7 @@ async def stream_endpoint(websocket: WebSocket) -> None:
         await websocket.send_json(
             {
                 "type": "final",
-                "transcript": final_text,
                 "action": action_model.model_dump() if action_model else None,
-                "used_fallback": action_res.used_fallback,
                 "note": action_res.fallback_reason,
                 "cut": cut["at_max"],
             }
