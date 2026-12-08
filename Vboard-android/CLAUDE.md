@@ -163,6 +163,7 @@ Planned blocks (rename if you must, but keep the map true):
 - AuthStore: memory-only access token + Keystore-sealed refresh token + cached profile (in `settings/`)
 - AuthResponse: /v1/auth/google model + pure org.json parser + error detail (unit tested)
 - AuthCrypto: pure AES-GCM codec used by AuthStore (JVM-tested, no Android imports)
+- TokenProvider: single-flight valid-access-token + silent refresh owner (in `settings/`)
 
 11. Invoke the `security-fixer` subagent to audit and automatically fix security issues before declaring the feature complete.
 

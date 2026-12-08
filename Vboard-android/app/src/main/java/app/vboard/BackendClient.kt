@@ -21,6 +21,8 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
     private val endpoint: String = baseUrl.trimEnd('/') + PATH
     private val agentEndpoint: String = baseUrl.trimEnd('/') + PATH_AGENT
     private val authEndpoint: String = baseUrl.trimEnd('/') + PATH_AUTH
+    private val refreshEndpoint: String = baseUrl.trimEnd('/') + PATH_REFRESH
+    private val logoutEndpoint: String = baseUrl.trimEnd('/') + PATH_LOGOUT
     private val http: OkHttpClient = client ?: OkHttpClient.Builder()
         .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -91,6 +93,55 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
         }
     }
 
+    /** Blocking; call off the main thread. Sends `{refresh_token, device_id}`, never a Bearer. */
+    @Throws(IOException::class)
+    fun refresh(refreshToken: String, deviceId: String): Result {
+        val payload = JSONObject()
+            .put("refresh_token", refreshToken)
+            .put("device_id", deviceId)
+            .toString()
+        val call = agentHttp.newCall(
+            Request.Builder().url(refreshEndpoint).post(payload.toRequestBody(JSON_MEDIA_TYPE)).build(),
+        )
+        active = call
+        try {
+            call.execute().use { response ->
+                val body = try {
+                    response.body?.string() ?: ""
+                } catch (_: IOException) {
+                    ""
+                }
+                return Result(response.code, body)
+            }
+        } finally {
+            active = null
+        }
+    }
+
+    /** Blocking; call off the main thread. Best effort; callers clear local state regardless. */
+    @Throws(IOException::class)
+    fun logout(bearer: String, deviceId: String): Result {
+        val payload = JSONObject().put("device_id", deviceId).toString()
+        val call = agentHttp.newCall(
+            Request.Builder().url(logoutEndpoint)
+                .header("Authorization", "Bearer $bearer")
+                .post(payload.toRequestBody(JSON_MEDIA_TYPE)).build(),
+        )
+        active = call
+        try {
+            call.execute().use { response ->
+                val body = try {
+                    response.body?.string() ?: ""
+                } catch (_: IOException) {
+                    ""
+                }
+                return Result(response.code, body)
+            }
+        } finally {
+            active = null
+        }
+    }
+
     /** Blocking; call off the main thread. Sends `{id_token, device_id, app_version}`, never a Bearer. */
     @Throws(IOException::class)
     fun googleLogin(idToken: String, deviceId: String, appVersion: String): Result {
@@ -121,6 +172,8 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
         const val PATH = "/v1/process"
         const val PATH_AGENT = "/v1/agent"
         const val PATH_AUTH = "/v1/auth/google"
+        const val PATH_REFRESH = "/v1/auth/refresh"
+        const val PATH_LOGOUT = "/v1/auth/logout"
         const val CONNECT_TIMEOUT_MS = 5_000L
         const val CALL_TIMEOUT_MS = 20_000L
         const val CALL_TIMEOUT_AGENT_MS = 25_000L

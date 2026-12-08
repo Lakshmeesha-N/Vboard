@@ -109,6 +109,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:text="Continue" />
+
+            <Button
+                android:id="@+id/btn_logout"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Log out" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

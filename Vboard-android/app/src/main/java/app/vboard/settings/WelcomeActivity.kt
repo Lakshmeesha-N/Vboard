@@ -42,6 +42,7 @@ class WelcomeActivity : AppCompatActivity() {
     private lateinit var buttonSpinner: ProgressBar
     private lateinit var errorText: TextView
     private lateinit var loggedInText: TextView
+    private lateinit var tokens: TokenProvider
     private var activeClient: BackendClient? = null
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -56,11 +57,32 @@ class WelcomeActivity : AppCompatActivity() {
         buttonSpinner = findViewById(R.id.google_spinner)
         errorText = findViewById(R.id.tv_auth_error)
         loggedInText = findViewById(R.id.tv_logged_in)
+        tokens = TokenProvider(store, auth)
         googleButton.setOnClickListener { signIn() }
         findViewById<Button>(R.id.btn_continue).setOnClickListener {
             startActivity(Intent(this, MainActivity::class.java))
         }
-        if (auth.isLoggedIn()) showLoggedIn() else showWelcome()
+        findViewById<Button>(R.id.btn_logout).setOnClickListener { logout() }
+        if (auth.getRefreshToken() != null) {
+            setBusy(true)
+            uiScope.launch {
+                when (tokens.refreshNow()) {
+                    is TokenProvider.RefreshOutcome.Success -> showLoggedIn()
+                    TokenProvider.RefreshOutcome.InvalidGrant -> {
+                        setBusy(false)
+                        showWelcome()
+                    }
+                    else -> {
+                        setBusy(false)
+                        showError("No connection. Try again.")
+                        showWelcome()
+                    }
+                }
+            }
+        } else {
+            auth.clear()
+            showWelcome()
+        }
     }
 
     override fun onDestroy() {
@@ -102,6 +124,21 @@ class WelcomeActivity : AppCompatActivity() {
         setBusy(true)
         uiScope.launch {
             try {
+                if (auth.getRefreshToken() != null) {
+                    when (tokens.refreshNow()) {
+                        is TokenProvider.RefreshOutcome.Success -> {
+                            showLoggedIn()
+                            return@launch
+                        }
+                        TokenProvider.RefreshOutcome.InvalidGrant -> {
+                            // Grant is dead; fall through to the Google flow.
+                        }
+                        else -> {
+                            showError("No connection. Try again.")
+                            return@launch
+                        }
+                    }
+                }
                 val option = GetSignInWithGoogleOption.Builder(serverId).build()
                 val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
                 val response = CredentialManager.create(this@WelcomeActivity)
@@ -133,6 +170,23 @@ class WelcomeActivity : AppCompatActivity() {
             } finally {
                 activeClient = null
                 setBusy(false)
+            }
+        }
+    }
+
+    /** Snapshot tokens, clear local state, show Welcome, then best-effort logout POST. */
+    private fun logout() {
+        uiScope.launch {
+            val bearer = auth.accessToken ?: auth.getRefreshToken()
+            auth.clear()
+            showWelcome()
+            if (bearer == null) return@launch
+            try {
+                withContext(Dispatchers.IO) {
+                    BackendClient(store.getBackendUrl()).logout(bearer, store.getDeviceId())
+                }
+            } catch (_: Exception) {
+                // Best effort; local state is already cleared.
             }
         }
     }

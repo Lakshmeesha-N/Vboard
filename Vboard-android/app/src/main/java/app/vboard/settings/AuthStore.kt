@@ -57,6 +57,13 @@ class AuthStore(context: Context) {
         }
     }
 
+    /** Wipes memory + disk state (dead 401 token, logout). */
+    fun clear() {
+        accessToken = null
+        accessExpiresAtMs = 0L
+        prefs.edit { clear() }
+    }
+
     private fun seal(plain: String): String {
         val plainBytes = plain.toByteArray(Charsets.UTF_8)
         return try {

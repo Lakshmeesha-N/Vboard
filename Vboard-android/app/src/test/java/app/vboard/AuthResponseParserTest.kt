@@ -74,6 +74,38 @@ class AuthResponseParserTest {
     }
 
     @Test
+    fun parsesRefresh200Body() {
+        val tokens = AuthResponseParser.parse(
+            """{"access_token":"a2","refresh_token":"r2","expires_in":900,
+                "user":{"id":"usr_1","email":"a@b.c","name":"Anil"}}""",
+        )
+        assertNotNull(tokens)
+        assertEquals("a2", tokens!!.accessToken)
+        assertEquals("r2", tokens.refreshToken)
+        assertEquals(900, tokens.expiresInSec)
+    }
+
+    @Test
+    fun parsesAllThreeInvalidGrantDetails() {
+        assertEquals(
+            "Invalid refresh token",
+            AuthResponseParser.parseErrorDetail("""{"detail":"Invalid refresh token"}"""),
+        )
+        assertEquals(
+            "Refresh token has expired",
+            AuthResponseParser.parseErrorDetail(
+                """{"detail":"Refresh token has expired"}""",
+            ),
+        )
+        assertEquals(
+            "Session revoked, please log in again",
+            AuthResponseParser.parseErrorDetail(
+                """{"detail":"Session revoked, please log in again"}""",
+            ),
+        )
+    }
+
+    @Test
     fun parsesArrayDetail() {
         assertEquals(
             "m",
