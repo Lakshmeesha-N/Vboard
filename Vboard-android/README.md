@@ -17,6 +17,12 @@ Production (in `gradle/libs.versions.toml` + `app/build.gradle.kts`):
   `activity-ktx`, `material`) — Apache 2.0 — settings/onboarding UI.
 - **org.json** (built into Android, no extra artifact) — JSON parsing of
   `/v1/process` responses in `ProcessResponse.kt`.
+- **AndroidX Credential Manager** (`androidx.credentials:credentials`,
+  `credentials-play-services-auth`) — Apache 2.0 — Sign in with Google
+  on the Welcome screen (account picker + ID token, no passwords).
+- **Google ID** (`com.google.android.libraries.identity.googleid:googleid`)
+  — Apache 2.0 — `GetSignInWithGoogleOption` button flow that mints the
+  ID token sent to `POST /v1/auth/google`.
 
 Test-only:
 

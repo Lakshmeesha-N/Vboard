@@ -158,6 +158,11 @@ Planned blocks (rename if you must, but keep the map true):
 - SettingsStore: language choice, backend URL, device ID, mic-requested flag (in `settings/`)
 - LanguageList: 25 names, pinned picker order, 1-to-5 rule, CSV format/parse (pure Kotlin, unit tested, in `settings/`)
 - MainActivity: thin onboarding host (enable/choose/mic/languages/URL), delegates to SettingsStore/LanguageList (in `settings/`)
+- WelcomeActivity: first-run login screen (Google button, placeholder logged-in state + Continue), owns no voice logic (in `settings/`)
+- WelcomeWaveView: static violet/pale flowing-wave header for the welcome screen (pure draw calls)
+- AuthStore: memory-only access token + Keystore-sealed refresh token + cached profile (in `settings/`)
+- AuthResponse: /v1/auth/google model + pure org.json parser + error detail (unit tested)
+- AuthCrypto: pure AES-GCM codec used by AuthStore (JVM-tested, no Android imports)
 
 11. Invoke the `security-fixer` subagent to audit and automatically fix security issues before declaring the feature complete.
 

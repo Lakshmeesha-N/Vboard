@@ -20,6 +20,7 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
 
     private val endpoint: String = baseUrl.trimEnd('/') + PATH
     private val agentEndpoint: String = baseUrl.trimEnd('/') + PATH_AGENT
+    private val authEndpoint: String = baseUrl.trimEnd('/') + PATH_AUTH
     private val http: OkHttpClient = client ?: OkHttpClient.Builder()
         .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -90,9 +91,36 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
         }
     }
 
+    /** Blocking; call off the main thread. Sends `{id_token, device_id, app_version}`, never a Bearer. */
+    @Throws(IOException::class)
+    fun googleLogin(idToken: String, deviceId: String, appVersion: String): Result {
+        val payload = JSONObject()
+            .put("id_token", idToken)
+            .put("device_id", deviceId)
+            .put("app_version", appVersion)
+            .toString()
+        val call = agentHttp.newCall(
+            Request.Builder().url(authEndpoint).post(payload.toRequestBody(JSON_MEDIA_TYPE)).build(),
+        )
+        active = call
+        try {
+            call.execute().use { response ->
+                val body = try {
+                    response.body?.string() ?: ""
+                } catch (_: IOException) {
+                    ""
+                }
+                return Result(response.code, body)
+            }
+        } finally {
+            active = null
+        }
+    }
+
     companion object {
         const val PATH = "/v1/process"
         const val PATH_AGENT = "/v1/agent"
+        const val PATH_AUTH = "/v1/auth/google"
         const val CONNECT_TIMEOUT_MS = 5_000L
         const val CALL_TIMEOUT_MS = 20_000L
         const val CALL_TIMEOUT_AGENT_MS = 25_000L

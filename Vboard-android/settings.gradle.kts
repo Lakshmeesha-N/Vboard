@@ -17,6 +17,9 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // Local folder for artifacts Gradle cannot download on this machine
+        // (TLS handshakes from Java keep getting killed). Untracked, never commit.
+        maven { url = uri("local-m2") }
         google()
         mavenCentral()
     }

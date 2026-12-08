@@ -3,8 +3,11 @@
     <cloud-backup>
         <!-- Device ID must stay unique per install; never restore it. -->
         <exclude domain="sharedpref" path="vboard_id.xml" />
+        <!-- Sealed refresh token; never restore it to another install. -->
+        <exclude domain="sharedpref" path="vboard_auth.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="vboard_id.xml" />
+        <exclude domain="sharedpref" path="vboard_auth.xml" />
     </device-transfer>
 </data-extraction-rules>
