@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.vboard"
+        applicationId = "com.vboard.app"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
+    implementation(libs.androidx.recyclerview)
     testImplementation(libs.junit)
     testImplementation(libs.json)
     androidTestImplementation(libs.androidx.espresso.core)

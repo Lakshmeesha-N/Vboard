@@ -15,3 +15,7 @@
 local.properties
 /design
 /docs
+# Offline Maven repo for machines where Java TLS handshakes fail (creds/googleid closure). Never commit.
+/local-m2
+# Scratch reference material. Never commit.
+/reference
