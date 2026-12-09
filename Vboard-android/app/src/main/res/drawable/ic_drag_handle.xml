@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Six-dot drag grip. Drawn for Vboard. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/setup_ivory_60">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M7.4,7a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0zM13.4,7a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0zM7.4,12a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0zM13.4,12a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0zM7.4,17a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0zM13.4,17a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0z" />
+</vector>

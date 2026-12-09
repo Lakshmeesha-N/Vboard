@@ -75,4 +75,59 @@ class LanguageListTest {
         assertFalse(LanguageList.hasLanguages("Kannada,Hindi,English,Tamil,Telugu,Thai"))
         assertTrue(LanguageList.hasLanguages("Kannada,English"))
     }
+
+    @Test
+    fun move_reordersAndGuardsIndices() {
+        val list = listOf("Kannada", "Hindi", "English")
+        assertEquals(listOf("Hindi", "Kannada", "English"), LanguageList.move(list, 1, 0))
+        assertEquals(listOf("Hindi", "English", "Kannada"), LanguageList.move(list, 0, 2))
+        assertEquals(list, LanguageList.move(list, 0, 0))
+        assertEquals(list, LanguageList.move(list, -1, 2))
+        assertEquals(list, LanguageList.move(list, 0, 9))
+    }
+
+    @Test
+    fun addEnd_appendsAndRespectsLimits() {
+        assertEquals(listOf("Kannada", "Tamil"), LanguageList.addEnd(listOf("Kannada"), "Tamil"))
+        val full = listOf("Kannada", "Hindi", "English", "Tamil", "Telugu")
+        assertEquals(full, LanguageList.addEnd(full, "Marathi"))
+        assertEquals(listOf("Kannada"), LanguageList.addEnd(listOf("Kannada"), "Kannada"))
+        assertEquals(emptyList<String>(), LanguageList.addEnd(emptyList(), "Klingon"))
+    }
+
+    @Test
+    fun removeAt_shrinksAndProtectsLast() {
+        assertEquals(
+            listOf("Kannada", "English"),
+            LanguageList.removeAt(listOf("Kannada", "Hindi", "English"), 1)
+        )
+        assertEquals(listOf("Kannada"), LanguageList.removeAt(listOf("Kannada"), 0))
+        assertEquals(
+            listOf("Kannada", "Hindi"),
+            LanguageList.removeAt(listOf("Kannada", "Hindi"), 9)
+        )
+    }
+
+    @Test
+    fun addSheetOrder_priorityFirstThenPickerOrder() {
+        assertEquals(
+            listOf(
+                "Kannada", "Hindi", "Tamil", "Telugu",
+                "English", "Arabic", "Bengali", "Dutch"
+            ),
+            LanguageList.addSheetOrder(listOf("French", "German")).take(8)
+        )
+        assertEquals(
+            listOf("Tamil", "Telugu", "English", "Arabic"),
+            LanguageList.addSheetOrder(listOf("Kannada", "Hindi")).take(4)
+        )
+    }
+
+    @Test
+    fun nativeScript_onlyNonLatin() {
+        assertEquals("ಕನ್ನಡ", LanguageList.nativeScript("Kannada"))
+        assertEquals("हिन्दी", LanguageList.nativeScript("Hindi"))
+        assertEquals(null, LanguageList.nativeScript("English"))
+        assertEquals(null, LanguageList.nativeScript("Klingon"))
+    }
 }
