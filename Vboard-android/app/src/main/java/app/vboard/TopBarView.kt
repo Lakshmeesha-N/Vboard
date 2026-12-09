@@ -44,6 +44,7 @@ class TopBarView @JvmOverloads constructor(
     private var toolsOpen = false
     private var gridButton: AppCompatImageButton? = null
     private var backButton: AppCompatImageButton? = null
+    private var shortcutButton: AppCompatImageButton? = null
     private var toolsRow: LinearLayout? = null
     private var middleSpacer: android.view.View? = null
 
@@ -83,6 +84,20 @@ class TopBarView @JvmOverloads constructor(
             TOGGLE_BUTTON_DP,
         ) {
             setToolsOpen(false)
+        }.also {
+            it.visibility = GONE
+            idleRow.addView(it)
+        }
+        // One-tap Small mode: icon only (no text) in the suggestion area.
+        // Visible only when the strip holds no words; same destination as
+        // the tools-row Minimize chip. Voice / Undo / AI on the right stay.
+        shortcutButton = makeButton(
+            "Enter small mode",
+            R.drawable.topbar_button_background,
+            SmallModeIconDrawable(context),
+            TOGGLE_BUTTON_DP,
+        ) {
+            listener?.onMinimizeClick()
         }.also {
             it.visibility = GONE
             idleRow.addView(it)
@@ -210,6 +225,7 @@ class TopBarView @JvmOverloads constructor(
             isFocusable = false
         })
         addView(agentRow)
+        syncMiddle()
     }
 
     fun showIdle() {
@@ -271,10 +287,19 @@ class TopBarView @JvmOverloads constructor(
     /**
      * Exactly one middle filler is visible: the tools row, the strip, or the
      * fallback spacer. Keeps the toggle pinned far left and Voice/AI right.
+     * The Small mode shortcut shares the empty-strip state with the spacer.
      */
     private fun syncMiddle() {
+        val hasSuggestions = strip.visibility == VISIBLE
+        val idleVisible = idleRow.visibility == VISIBLE
         middleSpacer?.visibility =
-            if (!toolsOpen && strip.visibility != VISIBLE) VISIBLE else GONE
+            if (!toolsOpen && !hasSuggestions) VISIBLE else GONE
+        shortcutButton?.visibility =
+            if (TopBarShortcutPolicy.shouldShow(toolsOpen, hasSuggestions, idleVisible)) {
+                VISIBLE
+            } else {
+                GONE
+            }
     }
 
     /** Rounded gray chip with icon + label, button height. Dimmed until built. */
