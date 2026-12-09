@@ -8,4 +8,11 @@
     <color name="keycap_modifier">#FF1F2125</color>
     <color name="key_label">#FFFFFFFF</color>
     <color name="enter_tint">#FF7DD3FC</color>
+    <color name="setup_bg">#FF16161D</color>
+    <color name="setup_ivory">#FFF5F1E8</color>
+    <color name="setup_ivory_60">#99F5F1E8</color>
+    <color name="setup_card">#FF1E2025</color>
+    <color name="setup_border">#FF3A3D44</color>
+    <color name="setup_done_fill">#FFBFC3C9</color>
+    <color name="setup_error">#FFE5484D</color>
 </resources>
