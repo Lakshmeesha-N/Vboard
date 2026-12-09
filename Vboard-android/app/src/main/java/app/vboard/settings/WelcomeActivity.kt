@@ -3,7 +3,6 @@ package app.vboard.settings
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -27,8 +26,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
- * First app screen. When not logged in: Welcome + "Continue with Google".
- * On success: placeholder "Logged in as <name>" + Continue to [MainActivity].
+ * First app screen: Welcome + "Continue with Google" (login only).
+ * On success: goes straight to [MainActivity].
  * No Bearer is ever attached to voice calls here; AUTH_REQUIRED stays false.
  * Never logs id_token, tokens, emails, or names.
  */
@@ -37,11 +36,9 @@ class WelcomeActivity : AppCompatActivity() {
     private lateinit var store: SettingsStore
     private lateinit var auth: AuthStore
     private lateinit var welcomeGroup: View
-    private lateinit var loggedInGroup: View
     private lateinit var googleButton: LinearLayout
     private lateinit var buttonSpinner: ProgressBar
     private lateinit var errorText: TextView
-    private lateinit var loggedInText: TextView
     private lateinit var tokens: TokenProvider
     private var activeClient: BackendClient? = null
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -52,33 +49,15 @@ class WelcomeActivity : AppCompatActivity() {
         store = SettingsStore(this)
         auth = AuthStore(this)
         welcomeGroup = findViewById(R.id.welcome_group)
-        loggedInGroup = findViewById(R.id.logged_in_group)
         googleButton = findViewById(R.id.btn_google)
         buttonSpinner = findViewById(R.id.google_spinner)
         errorText = findViewById(R.id.tv_auth_error)
-        loggedInText = findViewById(R.id.tv_logged_in)
         tokens = TokenProvider(store, auth)
         googleButton.setOnClickListener { signIn() }
-        findViewById<Button>(R.id.btn_continue).setOnClickListener {
-            startActivity(Intent(this, MainActivity::class.java))
-        }
-        findViewById<Button>(R.id.btn_logout).setOnClickListener { logout() }
-        if (auth.getRefreshToken() != null) {
-            setBusy(true)
-            uiScope.launch {
-                when (tokens.refreshNow()) {
-                    is TokenProvider.RefreshOutcome.Success -> showLoggedIn()
-                    TokenProvider.RefreshOutcome.InvalidGrant -> {
-                        setBusy(false)
-                        showWelcome()
-                    }
-                    else -> {
-                        setBusy(false)
-                        showError("No connection. Try again.")
-                        showWelcome()
-                    }
-                }
-            }
+        // Router only: cached login opens immediately with no network wait.
+        // MainActivity heals dead sessions in the background (401 -> Welcome).
+        if (LoginGate.shouldEnterMain(auth.getRefreshToken() != null, auth.isLoggedIn())) {
+            showLoggedIn()
         } else {
             auth.clear()
             showWelcome()
@@ -94,13 +73,12 @@ class WelcomeActivity : AppCompatActivity() {
 
     private fun showWelcome() {
         welcomeGroup.visibility = View.VISIBLE
-        loggedInGroup.visibility = View.GONE
     }
 
+    /** Login-only screen: hand off to setup immediately after login. */
     private fun showLoggedIn() {
-        welcomeGroup.visibility = View.GONE
-        loggedInGroup.visibility = View.VISIBLE
-        loggedInText.text = "Logged in as ${auth.getUserName() ?: ""}"
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
     }
 
     private fun setBusy(busy: Boolean) {
@@ -170,23 +148,6 @@ class WelcomeActivity : AppCompatActivity() {
             } finally {
                 activeClient = null
                 setBusy(false)
-            }
-        }
-    }
-
-    /** Snapshot tokens, clear local state, show Welcome, then best-effort logout POST. */
-    private fun logout() {
-        uiScope.launch {
-            val bearer = auth.accessToken ?: auth.getRefreshToken()
-            auth.clear()
-            showWelcome()
-            if (bearer == null) return@launch
-            try {
-                withContext(Dispatchers.IO) {
-                    BackendClient(store.getBackendUrl()).logout(bearer, store.getDeviceId())
-                }
-            } catch (_: Exception) {
-                // Best effort; local state is already cleared.
             }
         }
     }

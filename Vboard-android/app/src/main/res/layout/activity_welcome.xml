@@ -87,35 +87,5 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/logged_in_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tv_logged_in"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Logged in"
-                android:textColor="#F5F1E8"
-                android:textSize="20sp" />
-
-            <Button
-                android:id="@+id/btn_continue"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="Continue" />
-
-            <Button
-                android:id="@+id/btn_logout"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Log out" />
-        </LinearLayout>
     </LinearLayout>
 </ScrollView>
