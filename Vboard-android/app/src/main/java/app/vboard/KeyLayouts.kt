@@ -66,6 +66,63 @@ object KeyLayouts {
             textBeforeCursor.endsWith("\n") ||
             SentenceEndBeforeCursor.containsMatchIn(textBeforeCursor)
 
+    /**
+     * Gap-tap retarget kept pure for JVM tests: index of the key whose span
+     * contains x, else the nearest span by edge distance. Spans must be in
+     * layout order; ties go to the earlier key.
+     */
+    fun nearestKeyIndex(lefts: List<Int>, rights: List<Int>, x: Int): Int {
+        var best = 0
+        var bestDist = Int.MAX_VALUE
+        lefts.indices.forEach { i ->
+            val d = when {
+                x < lefts[i] -> lefts[i] - x
+                x > rights[i] -> x - rights[i]
+                else -> 0
+            }
+            if (d < bestDist) {
+                bestDist = d
+                best = i
+            }
+        }
+        return best
+    }
+
+    /**
+     * 2D version for taps between rows: index of the key whose rect contains
+     * the point, else the nearest rect by squared edge distance. Rect lists
+     * must share one order; ties go to the earlier key.
+     */
+    fun nearestKeyIndex2D(
+        lefts: List<Int>,
+        tops: List<Int>,
+        rights: List<Int>,
+        bottoms: List<Int>,
+        x: Int,
+        y: Int,
+    ): Int {
+        var best = 0
+        var bestDist = Int.MAX_VALUE
+        lefts.indices.forEach { i ->
+            val dx = when {
+                x < lefts[i] -> lefts[i] - x
+                x > rights[i] -> x - rights[i]
+                else -> 0
+            }
+            val dy = when {
+                y < tops[i] -> tops[i] - y
+                y > bottoms[i] -> y - bottoms[i]
+                else -> 0
+            }
+            val d = dx * dx + dy * dy
+            if (d < bestDist) {
+                bestDist = d
+                best = i
+            }
+        }
+        return best
+    }
+
     enum class EnterBehavior { NEW_LINE, EDITOR_ACTION, KEY_EVENT }
 
     // Mirrors of EditorInfo.IME_ACTION_* ids so the decision stays JVM-testable

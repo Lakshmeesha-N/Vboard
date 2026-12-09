@@ -213,6 +213,11 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
 
     override fun onVoiceClick() {
         if (recording) return
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (ContextPolicy.isPasswordInputType(inputType)) {
+            toast(MSG_PASSWORD_DISABLED)
+            return
+        }
         if (!hasMicPermission()) {
             toast("Microphone needed for voice. Opening setup.")
             openSetup()
@@ -250,7 +255,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         if (sending || recording) return
         val ed = editor ?: return
         val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
-        if (ContextPolicy.isPasswordInputType(inputType)) return
+        if (ContextPolicy.isPasswordInputType(inputType)) {
+            toast(MSG_PASSWORD_DISABLED)
+            return
+        }
         val current = ed.readFullText(inputType, ContextPolicy.CONTEXT_MAX_CHARS)
         if (!current.reliable) {
             toast(MSG_SELECTION_UNSURE)
@@ -920,5 +928,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         private const val MSG_SELECTION_UNSURE = "Couldn't replace selected text. Kept current text."
         private const val MSG_NOTHING_TO_CLEAN = "Nothing to clean up"
         private const val MSG_AGENT_FAILED = "Couldn't clean up. Try again."
+        private const val MSG_PASSWORD_DISABLED = "Voice & AI disabled in password fields"
     }
 }

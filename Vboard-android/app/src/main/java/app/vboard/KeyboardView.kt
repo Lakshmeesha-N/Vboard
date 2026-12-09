@@ -6,6 +6,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -57,6 +58,8 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     private var shiftKey: KeyButton? = null
     private var backspaceKey: KeyButton? = null
     private val letterKeys = mutableListOf<KeyButton>()
+    /** Gap-gesture state: host view -> pointer id -> key that got the DOWN. */
+    private val gapTargets = mutableMapOf<View, MutableMap<Int, KeyButton>>()
 
     init {
         orientation = VERTICAL
@@ -80,6 +83,20 @@ class KeyboardView(context: Context) : LinearLayout(context) {
             addView(minimizeContainer)
         }
         buildRows()
+        // Taps landing between rows (or on padding) type the nearest key
+        // instead of dying. Keys and bars take their own touches, so this
+        // only ever sees the dead areas. Disabled in small mode, where a
+        // tap outside the pill must fall through to the app.
+        setOnTouchListener { v, e ->
+            if (minimized || keyRows.isEmpty()) return@setOnTouchListener false
+            if (e.actionMasked == MotionEvent.ACTION_MOVE) return@setOnTouchListener true
+            val key = if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                null
+            } else {
+                nearestAcrossRows(e.x, e.y)
+            }
+            forwardGapTouch(v, key, e)
+        }
         ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
             // Small mode owns its padding (transparent full layer); touching
             // it here would lift the pill and misplace its touches.
@@ -116,6 +133,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         cancelKeyRepeats()
         for (row in keyRows) removeView(row)
         keyRows.clear()
+        gapTargets.clear()
         letterKeys.clear()
         shiftKey = null
         backspaceKey = null
@@ -401,6 +419,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     override fun onDetachedFromWindow() {
         removeCallbacks(symbolsToggleRunnable)
         symbolsTogglePending = false
+        gapTargets.clear()
         super.onDetachedFromWindow()
     }
 
@@ -487,7 +506,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
                 repeatOnHold = spec.repeatOnHold
                 onRepeat = spec.onRepeat
                 if (spec.isLetter) tag = spec.label
-                val margin = dp(3)
+                val margin = dp(2)
                 layoutParams = LayoutParams(0, dp(heightDp), spec.weight).apply {
                     setMargins(margin, margin, margin, margin)
                 }
@@ -496,9 +515,76 @@ class KeyboardView(context: Context) : LinearLayout(context) {
             row.addView(key)
             buttons += key
         }
+        // Taps landing in the margins between keys type the nearer key
+        // instead of dying. Key touches never reach here, so this only
+        // ever sees the dead areas; KeyButton ignores coordinates, so the
+        // raw event can be forwarded as-is.
+        row.setOnTouchListener { v, e ->
+            if (e.actionMasked == MotionEvent.ACTION_MOVE) return@setOnTouchListener true
+            val key = if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                null
+            } else {
+                nearestInRow(buttons, e.getX(e.actionIndex))
+            }
+            forwardGapTouch(v, key, e)
+        }
         addView(row)
         keyRows += row
         return buttons
+    }
+
+    /** Forwards one gap-tap gesture to the key that took its DOWN. */
+    private fun forwardGapTouch(host: View, key: KeyButton?, event: MotionEvent): Boolean {
+        val targets = gapTargets.getOrPut(host) { mutableMapOf() }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val target = key ?: return true
+                targets[event.getPointerId(event.actionIndex)] = target
+                target.dispatchTouchEvent(event)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val id = event.getPointerId(event.actionIndex)
+                (targets.remove(id) ?: key ?: return true).dispatchTouchEvent(event)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                targets.values.forEach { it.dispatchTouchEvent(event) }
+                targets.clear()
+            }
+        }
+        return true
+    }
+
+    /** Nearest key to a horizontal gap tap; ties go to the earlier key. */
+    private fun nearestInRow(keys: List<KeyButton>, x: Float): KeyButton {
+        // Only runs on gap taps, so two tiny lists here cost nothing.
+        val index = KeyLayouts.nearestKeyIndex(
+            keys.map { it.left },
+            keys.map { it.right },
+            x.toInt(),
+        )
+        return keys[index]
+    }
+
+    /** Nearest key to a between-rows tap, measured in this view's coords. */
+    private fun nearestAcrossRows(x: Float, y: Float): KeyButton? {
+        // Only runs on gap taps, so these lists cost nothing.
+        val keys = mutableListOf<KeyButton>()
+        val lefts = mutableListOf<Int>()
+        val tops = mutableListOf<Int>()
+        val rights = mutableListOf<Int>()
+        val bottoms = mutableListOf<Int>()
+        keyRows.forEach { row ->
+            for (i in 0 until row.childCount) {
+                val key = row.getChildAt(i) as? KeyButton ?: continue
+                keys += key
+                lefts += row.left + key.left
+                tops += row.top + key.top
+                rights += row.left + key.right
+                bottoms += row.top + key.bottom
+            }
+        }
+        if (keys.isEmpty()) return null
+        return keys[KeyLayouts.nearestKeyIndex2D(lefts, tops, rights, bottoms, x.toInt(), y.toInt())]
     }
 
     private fun dp(value: Int): Int =
@@ -512,7 +598,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         // Numbers, symbols (?123 layer), comma/period use KEY_LABEL_SP;
         // modifiers (?123/ABC, Shift, Backspace, Enter) use
         // KEY_MODIFIER_LABEL_SP; spacebar stays smallest. Single a-z glyphs
-        // still fit at 25sp in the unchanged 51dp keys with 3dp margins, so
+        // still fit at 25sp in the unchanged 51dp keys with 2dp margins, so
         // heights/widths/spacing/layout are untouched. Pressed backgrounds
         // and the KeyButton touch path are untouched, so highlight colour
         // and typing speed are unchanged.

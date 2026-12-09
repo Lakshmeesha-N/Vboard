@@ -167,4 +167,30 @@ class KeyLayoutsTest {
         assertFalse(KeyLayouts.sentenceNeedsCaps("hi there "))
         assertFalse(KeyLayouts.sentenceNeedsCaps("3.14"))
     }
+
+    @Test
+    fun nearestKeyIndex_hitInsideSpanWins() {
+        assertEquals(0, KeyLayouts.nearestKeyIndex(listOf(0, 100), listOf(90, 190), 45))
+        assertEquals(1, KeyLayouts.nearestKeyIndex(listOf(0, 100), listOf(90, 190), 150))
+    }
+
+    @Test
+    fun nearestKeyIndex_gapGoesToNearerKey() {
+        // 10px gap between 0-90 and 100-190; midpoint tie goes earlier.
+        assertEquals(0, KeyLayouts.nearestKeyIndex(listOf(0, 100), listOf(90, 190), 93))
+        assertEquals(1, KeyLayouts.nearestKeyIndex(listOf(0, 100), listOf(90, 190), 97))
+        assertEquals(0, KeyLayouts.nearestKeyIndex(listOf(0, 100), listOf(90, 190), 95))
+    }
+
+    @Test
+    fun nearestKeyIndex2D_betweenRowsPicksNearerRow() {
+        val lefts = listOf(0, 0)
+        val tops = listOf(0, 100)
+        val rights = listOf(90, 90)
+        val bottoms = listOf(90, 190)
+        assertEquals(0, KeyLayouts.nearestKeyIndex2D(lefts, tops, rights, bottoms, 45, 45))
+        assertEquals(1, KeyLayouts.nearestKeyIndex2D(lefts, tops, rights, bottoms, 45, 150))
+        assertEquals(0, KeyLayouts.nearestKeyIndex2D(lefts, tops, rights, bottoms, 45, 93))
+        assertEquals(1, KeyLayouts.nearestKeyIndex2D(lefts, tops, rights, bottoms, 45, 97))
+    }
 }
