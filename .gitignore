@@ -1,9 +1,18 @@
 # Environment and Secrets
 .env
+.env.*
+!.env.example
 .env*.local
 *.env
+*.pem
+*.key
 
-# Python / Virtualenv
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python / Virtualenv / Tool caches
 __pycache__/
 *.py[cod]
 *$py.class
@@ -14,12 +23,17 @@ build/
 venv/
 ENV/
 env/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# IDE / Editor configs
+# IDE / Editor / Agent local configs
 .vscode/
 .idea/
 *.swp
 *.swo
+**/.claude/settings.local.json
 
 # OS files
 .DS_Store
