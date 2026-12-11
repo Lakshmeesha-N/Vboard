@@ -12,9 +12,9 @@ class DbSettings(BaseSettings):
         description="Postgres DSN, e.g. postgresql+psycopg://user:pass@localhost:5432/vboard",
     )
     AUTH_REQUIRED: bool = Field(
-        default=False,
+        default=True,
         description=(
-            "When false, all DB/limit checks are skipped (current APK keeps working)"
+            "When false, all DB/limit checks are skipped (legacy open mode)"
         ),
     )
 
