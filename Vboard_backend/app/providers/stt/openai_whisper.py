@@ -70,7 +70,8 @@ class OpenAIWhisperSTTProvider:
         Args:
             wav_bytes: 16-bit PCM mono WAV bytes.
             languages: Optional language-bias hints (canonical Meta names).
-                       The first mappable language is passed to Whisper.
+                       A single mappable hint is passed to Whisper;
+                       multiple hints omit it (auto-detect).
 
         Returns:
             TranscriptionResult with transcript text and timing metrics.
@@ -84,14 +85,18 @@ class OpenAIWhisperSTTProvider:
         base_url = settings.OPENAI_BASE_URL or None
         model = settings.OPENAI_VOICE_MODEL
 
-        # Pick the first language that maps to an ISO-639-1 code
+        # Single hint only: one mappable language is passed to Whisper.
+        # Multiple hints mean auto-detect (omit language); the hint list
+        # is an unordered set, never a ranking.
         language: Optional[str] = None
         if languages:
-            for lang in languages:
-                code = _LANG_TO_ISO639.get(lang)
-                if code:
-                    language = code
-                    break
+            codes = {
+                _LANG_TO_ISO639[lang]
+                for lang in languages
+                if lang in _LANG_TO_ISO639
+            }
+            if len(codes) == 1:
+                language = next(iter(codes))
 
         client_kwargs: dict = {"api_key": api_key, "timeout": 30.0, "max_retries": 1}
         if base_url:

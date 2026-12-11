@@ -47,12 +47,12 @@ def test_parse_languages_none_or_empty():
 
 def test_parse_languages_case_insensitive_and_canonicalized():
     res = parse_languages(" kannada , ENGLISH , hinDi ")
-    assert res == ["Kannada", "English", "Hindi"]
+    assert res == ["English", "Hindi", "Kannada"]
 
 
 def test_parse_languages_drops_unknown_names():
     res = parse_languages("Kannada, Klingon, English, Elvish")
-    assert res == ["Kannada", "English"]
+    assert res == ["English", "Kannada"]
 
 
 def test_parse_languages_only_unknown_returns_none():
@@ -63,5 +63,5 @@ def test_parse_languages_only_unknown_returns_none():
 def test_parse_languages_trims_to_five_max():
     raw = "kannada, english, hindi, tamil, telugu, spanish, french"
     res = parse_languages(raw)
-    assert res == ["Kannada", "English", "Hindi", "Tamil", "Telugu"]
+    assert res == ["English", "French", "Hindi", "Kannada", "Spanish"]
     assert len(res) == 5

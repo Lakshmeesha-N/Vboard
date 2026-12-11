@@ -63,12 +63,18 @@ _STREAM_SAMPLE_RATE = 16000
 
 
 def _resolve_language_code(languages: Optional[list[str]]) -> Optional[str]:
-    """Return the first mappable BCP-47 code, or None if unmapped."""
-    if languages:
-        for lang in languages:
-            code = _LANG_TO_BCP47.get(lang)
-            if code:
-                return code
+    """Return the BCP-47 code only for a single-hint list, else None.
+
+    Multiple hints mean auto-detect (omit language_code); the hint list
+    is an unordered set, never a ranking, so no hint wins by position.
+    """
+    if not languages:
+        return None
+    codes = {
+        _LANG_TO_BCP47[lang] for lang in languages if lang in _LANG_TO_BCP47
+    }
+    if len(codes) == 1:
+        return next(iter(codes))
     return None
 
 
@@ -86,7 +92,8 @@ class SarvamSTTProvider:
     STT provider backed by Sarvam AI Saaras speech-to-text API.
 
     Sends WAV bytes as multipart/form-data to the Sarvam ASR endpoint.
-    Maps the first canonical language hint to a BCP-47 code when provided.
+    Maps the single canonical language hint to a BCP-47 code; multiple
+    hints omit language_code (auto-detect).
     Does NOT retry on 500 (Sarvam SLA is different from Meta's).
     """
 
@@ -116,7 +123,8 @@ class SarvamSTTProvider:
         Args:
             wav_bytes: 16-bit PCM mono WAV bytes.
             languages: Optional language-bias hints (canonical Meta names).
-                       The first mappable language is used as language_code.
+                       A single mappable hint is used as language_code;
+                       multiple hints omit it (auto-detect).
 
         Returns:
             TranscriptionResult with transcript text and timing metrics.

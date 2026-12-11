@@ -46,9 +46,9 @@ def route_stt_provider_name(
     Pick the STT provider name for a language list.
 
     - Single enabled provider: returned directly (no list check).
-    - Multi: coverage first (most listed languages covered wins),
-      rank breaks ties (lowest rank index owned by exactly one provider).
-    - No match: first enabled provider.
+    - Multi: coverage first (most listed languages covered wins).
+    - Tie: first enabled provider (config order). Frontend list order
+      is never used as a ranking.
     """
     from app.providers.stt_languages import PROVIDER_LANGUAGES
 
@@ -70,13 +70,8 @@ def route_stt_provider_name(
     }
     top = max(scores.values())
     tied = [provider for provider in provs if scores[provider] == top]
-    if len(tied) == 1:
-        return tied[0]
-
-    for lang in langs:
-        covering = [provider for provider in tied if covers(provider, lang)]
-        if len(covering) == 1:
-            return covering[0]
+    # Tie: first enabled provider (config order). Frontend list order
+    # is never used as a ranking.
     return tied[0]
 
 

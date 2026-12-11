@@ -31,15 +31,73 @@ text: "nanage aaglilla bere time kodi"
 text: "kal office jaana hai, you come na"
 कल office जाना है, you come na.
 
+text: "naalaikku meeting irukku so pls be on time"
+நாளைக்கு meeting இருக்கு, so pls be on time.
+
+text: "repu office ki vastunna pls wait cheyyi"
+రేపు office కి వస్తున్నా, pls wait చెయ్యి.
+
+text: "tum kal aaoge kya pls confirm"
+तुम कल आओगे क्या? Pls confirm.
+
+text: "i speak hindi but type in english"
+I speak Hindi but type in English.
+
+text: "um uh i will come at three no wait at four"
+I will come at four.
+
+text: "the the report is ready yes the report is ready"
+The report is ready.
+
 text: "naanu ivattu manege hoguttene translate to english"
 I am going home today.
+
+text: "see you on monday change monday to tuesday"
+See you on Tuesday.
+
+text: "There is a meeting tomorrow. translate to english"
+There is a meeting tomorrow.
+
+text: "make it good"
+Make it good.
 
 text: "my plan first gym second call amma"
 My plan:
 1. Gym
 2. Call amma.
 
+text: "first temple ge hogi second movie nodi"
+1. Temple ಗೆ ಹೋಗಿ
+2. Movie ನೋಡಿ.
+
+text: "packing list number one passport number two tickets"
+Packing list:
+1. Passport
+2. Tickets.
+
+text: "tasks point one pay bills and number two is"
+Tasks:
+1. Pay bills.
+
+text: "i bought apples and bread from the shop"
+I bought apples and bread from the shop.
+
+text: "the price is two lakh fifty thousand rupees"
+The price is ₹2,50,000.
+
+text: "call me at five thirty in the evening"
+Call me at 5:30 in the evening.
+
+text: "will be late today dont wait" + app: "WhatsApp"
+Will be late today, don't wait.
+
+text: "looking for new opportunities in data science" + app: "LinkedIn"
+I am looking for new opportunities in data science.
+
 text: "sir report attached pls check" + app: "Gmail"
 Hello Sir,
 Report attached, please check.
 Regards
+
+text: "naale barthini" + languages: "Hindi"
+ನಾಳೆ ಬರ್ತೀನಿ.

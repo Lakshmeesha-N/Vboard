@@ -126,7 +126,7 @@ async def test_sarvam_stt_success_maps_bcp47_language(monkeypatch):
         "app.providers.stt.sarvam.httpx.AsyncClient", return_value=cm
     ) as cls_mock:
         res = await SarvamSTTProvider().transcribe(
-            b"wav_bytes", languages=["Kannada", "English"]
+            b"wav_bytes", languages=["Kannada"]
         )
 
     assert isinstance(res, TranscriptionResult)
@@ -153,6 +153,21 @@ async def test_sarvam_stt_omits_unmapped_language(monkeypatch):
         res = await SarvamSTTProvider().transcribe(b"wav_bytes", languages=["French"])
 
     assert res.transcript == "bonjour"
+    assert "language_code" not in mock_client.post.call_args.kwargs["data"]
+
+
+@pytest.mark.asyncio
+async def test_sarvam_stt_omits_language_code_for_multiple_hints(monkeypatch):
+    monkeypatch.setattr(settings, "SARVAM_API_KEY", "sarvam-key")
+    resp = httpx.Response(200, json={"transcript": "namaste"})
+    cm, mock_client = _mock_httpx_async_client(resp)
+
+    with patch("app.providers.stt.sarvam.httpx.AsyncClient", return_value=cm):
+        res = await SarvamSTTProvider().transcribe(
+            b"wav_bytes", languages=["Kannada", "English"]
+        )
+
+    assert res.transcript == "namaste"
     assert "language_code" not in mock_client.post.call_args.kwargs["data"]
 
 

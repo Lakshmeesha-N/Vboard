@@ -35,8 +35,23 @@ box: "" | spoken: "i love watching hindi movies with friends"
 box: "" | spoken: "ಸೊ ಪ್ಲೀಸ್ ಬಿ ಆನ್ ಟೈಮ್"
 {"action":"insert","text":"So, please be on time.","find":"","which":"last"}
 
+box: "" | spoken: "kal meeting teen baje hai please remind me"
+{"action":"insert","text":"कल meeting 3 बजे है. Please remind me.","find":"","which":"last"}
+
+box: "" | spoken: "naalaikku meeting irukku so please be on time"
+{"action":"insert","text":"நாளைக்கு meeting இருக்கு. So, please be on time.","find":"","which":"last"}
+
+box: "" | spoken: "i speak kannada but typing in english is easier"
+{"action":"insert","text":"I speak Kannada, but typing in English is easier.","find":"","which":"last"}
+
+box: "" | spoken: "no wait i mean i will come at three"
+{"action":"insert","text":"I will come at three.","find":"","which":"last"}
+
 box: "Call Kiran at six." | spoken: "change six to seven"
 {"action":"rewrite","text":"Call Kiran at seven.","find":"","which":"last"}
+
+box: "See you on Monday." | spoken: "change monday to tuesday"
+{"action":"rewrite","text":"See you on Tuesday.","find":"","which":"last"}
 
 box: "ನಾಳೆ ಪರೀಕ್ಷೆ ಇದೆ." | spoken: "translate to english"
 {"action":"rewrite","text":"There is an exam tomorrow.","find":"","which":"last"}
@@ -44,8 +59,20 @@ box: "ನಾಳೆ ಪರೀಕ್ಷೆ ಇದೆ." | spoken: "translate to eng
 box: "Meeting at 3 PM." | spoken: "in kannada"
 {"action":"rewrite","text":"ಮಧ್ಯಾಹ್ನ 3 ಗಂಟೆಗೆ ಮೀಟಿಂಗ್ ಇದೆ.","find":"","which":"last"}
 
+box: "Hi Anil," | spoken: "i will be late today please dont wait for dinner"
+{"action":"insert","text":"I will be late today, please don't wait for dinner.","find":"","which":"last"}
+
 box: "" | spoken: "my plan first gym second call amma"
 {"action":"insert","text":"My plan:\n1. Gym\n2. Call amma.","find":"","which":"last"}
 
+box: "" | spoken: "first temple ge hogi second movie nodi"
+{"action":"insert","text":"1. Temple ಗೆ ಹೋಗಿ\n2. Movie ನೋಡಿ.","find":"","which":"last"}
+
+box: "" | spoken: "packing list number one passport number two tickets"
+{"action":"insert","text":"Packing list:\n1. Passport\n2. Tickets.","find":"","which":"last"}
+
 box: "" | spoken: "tasks point one pay bills and number two is"
 {"action":"insert","text":"Tasks:\n1. Pay bills.","find":"","which":"last"}
+
+box: "" | spoken: "i bought apples and bread from the shop"
+{"action":"insert","text":"I bought apples and bread from the shop.","find":"","which":"last"}

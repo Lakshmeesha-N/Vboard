@@ -60,6 +60,8 @@ def parse_languages(languages: Optional[str]) -> Optional[list[str]]:
 
     - Matches case-insensitively against Meta's 25 supported languages.
     - Drops unknown language names silently.
+    - Order-free: returns canonical names sorted (frontend order is ignored,
+      the hint list is an unordered set, never a ranking).
     - Trims to first 5 valid languages if more than 5 are provided.
     - Returns None if no valid languages remain.
     """
@@ -81,5 +83,6 @@ def parse_languages(languages: Optional[str]) -> Optional[list[str]]:
     if not valid_langs:
         return None
 
-    # Trim to maximum allowed languages count (5)
-    return valid_langs[: settings.MAX_LANGUAGES_COUNT]
+    # Sorted: the hint list is an unordered set, never a ranking.
+    # Trim to maximum allowed languages count (5).
+    return sorted(valid_langs)[: settings.MAX_LANGUAGES_COUNT]

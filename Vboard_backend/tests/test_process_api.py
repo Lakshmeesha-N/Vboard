@@ -133,7 +133,7 @@ async def test_process_languages_trim_and_filter_empty(valid_16k_wav):
     assert resp.status_code == 200
     mock_transcribe.assert_awaited_once()
     _, kwargs = mock_transcribe.call_args
-    assert kwargs["languages"] == ["Kannada", "English"]
+    assert kwargs["languages"] == ["English", "Kannada"]
 
 
 @pytest.mark.asyncio
@@ -158,7 +158,7 @@ async def test_process_languages_unsupported_name_dropped(valid_16k_wav):
     assert resp.status_code == 200
     mock_transcribe.assert_awaited_once()
     _, kwargs = mock_transcribe.call_args
-    assert kwargs["languages"] == ["Kannada", "English"]
+    assert kwargs["languages"] == ["English", "Kannada"]
 
 
 @pytest.mark.asyncio
@@ -209,7 +209,7 @@ async def test_process_languages_exceeding_5_trimmed(valid_16k_wav):
     mock_transcribe.assert_awaited_once()
     _, kwargs = mock_transcribe.call_args
     assert len(kwargs["languages"]) == 5
-    assert kwargs["languages"] == ["Kannada", "Hindi", "English", "Tamil", "Telugu"]
+    assert kwargs["languages"] == ["Bengali", "English", "Hindi", "Kannada", "Tamil"]
 
 
 @pytest.mark.asyncio
