@@ -10,7 +10,9 @@
         android:id="@+id/btn_back"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:contentDescription="Back" />
+        android:background="@drawable/topbar_button_background"
+        android:contentDescription="Back"
+        android:padding="12dp" />
 
     <TextView
         android:layout_width="wrap_content"

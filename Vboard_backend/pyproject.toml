@@ -31,6 +31,7 @@ dependencies = [
 eval-audio = "scripts.eval_audio:main"
 eval-endpoint = "scripts.eval_endpoint:main"
 eval-llm = "scripts.eval_llm:main"
+usage-report = "scripts.usage_report:main"
 voice-test = "scripts.voice_test:main"
 
 [project.optional-dependencies]

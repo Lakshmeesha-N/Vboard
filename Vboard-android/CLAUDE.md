@@ -149,7 +149,7 @@ Planned blocks (rename if you must, but keep the map true):
 - WaveformView: the live dotted wave
 - Recorder: AudioRecord to in-memory WAV
 - WavBuilder: WAV header (pure Kotlin, unit tested)
-- BackendClient: OkHttp calls to /v1/process (multipart) + /v1/agent (JSON content+device_id, 5s/25s)
+- BackendClient: OkHttp calls to /v1/process (multipart) + /v1/agent (JSON content+device_id, 5s/25s), both with login Bearer; refresh/me/logout as spec
 - ProcessResponse: response models + pure org.json parser (unit tested)
 - AgentResponse: /v1/agent model + pure org.json parser + 422 detail (unit tested)
 - ContextPolicy: password-field check + context cap (pure Kotlin, unit tested)
@@ -159,6 +159,16 @@ Planned blocks (rename if you must, but keep the map true):
 - LanguageList: 25 names, pinned picker order, 1-to-5 rule, CSV format/parse (pure Kotlin, unit tested, in `settings/`)
 - MainActivity: 4-step setup timeline (enable/switch/mic/languages) with live state detection in onResume, language dialog, debug-only backend URL, Continue+finish; delegates to SettingsStore/LanguageList/SetupSteps (in `settings/`)
 - SetupSteps: DONE/CURRENT/UPCOMING from 4 booleans + continueEnabled (pure Kotlin, unit tested, in `settings/`)
+- TourCards: 4-card tour content + next/back/skip/button rules (pure Kotlin, unit tested, in `settings/`)
+- TourActivity: one-time tour after Setup Continue (swipe/Next/Back/Skip, seen flag, ends at Home, in `settings/`)
+- HomeActivity: Home + Settings tabs, cached /v1/me first, 30s refresh, logout; routing target (in `settings/`)
+- HomeRouter: WELCOME/SETUP/HOME from login+setup flags (pure Kotlin, unit tested, in `settings/`)
+- HomeData: greeting/name/ring/resets/plan rules (pure Kotlin, unit tested, in `settings/`)
+- MeParser: /v1/me parse + cache codec, UsageSnapshot (pure org.json, unit tested, in `settings/`)
+- HomeCacheStore: vboard_usage prefs, excluded from backup (in `settings/`)
+- SetupCheck: launch-time setup completeness from system state (in `settings/`)
+- UsageRingView: ivory progress ring on dark track (pure draw calls)
+- TourIllustrationView: static per-card Canvas illustrations inside a phone outline (no user text)
 - WelcomeActivity: first-run login screen (Google button, placeholder logged-in state + Continue), owns no voice logic (in `settings/`)
 - WelcomeWaveView: static violet/pale flowing-wave header for the welcome screen (pure draw calls)
 - AuthStore: memory-only access token + Keystore-sealed refresh token + cached profile (in `settings/`)

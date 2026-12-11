@@ -11,7 +11,6 @@ import android.provider.Settings
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,7 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import app.vboard.BuildConfig
 import app.vboard.R
 
 class MainActivity : AppCompatActivity() {
@@ -74,7 +72,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        wireDevUrlGroup()
         refreshSteps()
     }
 
@@ -329,37 +326,13 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, LanguagesActivity::class.java))
     }
 
-    private fun wireDevUrlGroup() {
-        // Hidden for normal users; debug builds keep it for adb-reverse development.
-        val group = findViewById<LinearLayout>(R.id.dev_url_group)
-        if (!BuildConfig.DEBUG) {
-            group.visibility = View.GONE
+    private fun onContinue() {
+        if (!store.hasSeenTour()) {
+            startActivity(Intent(this, TourActivity::class.java))
+            finish()
             return
         }
-        group.visibility = View.VISIBLE
-        val urlField = findViewById<EditText>(R.id.et_backend_url)
-        if (urlField.text.isEmpty()) urlField.setText(store.getBackendUrl())
-        val urlStatus = findViewById<TextView>(R.id.tv_url_status)
-        val saveButton = findViewById<Button>(R.id.btn_save_url)
-        saveButton.background = wideButtonBackground()
-        saveButton.backgroundTintList = null
-        saveButton.setTextColor(color(R.color.setup_ivory))
-        saveButton.setOnClickListener {
-            if (store.setBackendUrl(urlField.text.toString())) {
-                urlStatus.setTextColor(color(R.color.setup_ivory_60))
-                urlStatus.text = "Saved."
-            } else {
-                urlStatus.setTextColor(color(R.color.setup_error))
-                urlStatus.text = "Enter a URL starting with http:// or https://."
-            }
-        }
-    }
-
-    private fun onContinue() {
-        Toast.makeText(
-            this, "Setup complete — switch to Vboard to start typing.",
-            Toast.LENGTH_LONG
-        ).show()
+        startActivity(Intent(this, HomeActivity::class.java))
         finish()
     }
 

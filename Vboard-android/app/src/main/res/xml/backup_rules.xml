@@ -4,4 +4,6 @@
     <exclude domain="sharedpref" path="vboard_id.xml" />
     <!-- Sealed refresh token; never restore it to another install. -->
     <exclude domain="sharedpref" path="vboard_auth.xml" />
+    <!-- Cached usage counts; stale on a new install. -->
+    <exclude domain="sharedpref" path="vboard_usage.xml" />
 </full-backup-content>

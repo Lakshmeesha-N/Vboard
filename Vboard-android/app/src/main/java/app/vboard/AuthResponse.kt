@@ -8,7 +8,9 @@ data class AuthTokens(
     val refreshToken: String,
     val expiresInSec: Int,
     val userId: String,
+    /** Nullable in the spec; empty when the server omits it. */
     val email: String,
+    /** Nullable in the spec; empty when the server omits it. */
     val name: String,
 )
 
@@ -37,8 +39,9 @@ object AuthResponseParser {
             return null
         }
         val id = user.optString("id", null as String?)?.ifEmpty { null } ?: return null
-        val email = user.optString("email", null as String?)?.ifEmpty { null } ?: return null
-        val name = user.optString("name", null as String?)?.ifEmpty { null } ?: return null
+        // Spec leaves email/name nullable (only id is required); default to empty.
+        val email = user.optString("email").orEmpty()
+        val name = user.optString("name").orEmpty()
         return AuthTokens(
             accessToken = access,
             refreshToken = refresh,

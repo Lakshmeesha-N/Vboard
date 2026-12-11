@@ -61,6 +61,12 @@ class SettingsStore(context: Context) {
         prefs.edit { putBoolean(KEY_MIC_REQUESTED, true) }
     }
 
+    fun hasSeenTour(): Boolean = prefs.getBoolean(KEY_TOUR_SEEN, false)
+
+    fun setTourSeen() {
+        prefs.edit { putBoolean(KEY_TOUR_SEEN, true) }
+    }
+
     fun isMinimized(): Boolean = prefs.getBoolean(KEY_MINIMIZED, false)
 
     fun setMinimized(value: Boolean) {
@@ -106,13 +112,14 @@ class SettingsStore(context: Context) {
         const val KEY_BACKEND_URL = "backend_url"
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_MIC_REQUESTED = "mic_requested"
+        const val KEY_TOUR_SEEN = "tour_seen"
         const val KEY_MINIMIZED = "minimized"
         const val KEY_MINIMIZE_X = "minimize_x"
         const val KEY_MINIMIZE_Y = "minimize_y"
         const val KEY_MINIMIZE_ORIENTATION = "minimize_orientation"
         const val ORIENTATION_VERTICAL = "vertical"
         const val ORIENTATION_HORIZONTAL = "horizontal"
-        const val DEFAULT_BACKEND_URL = "http://127.0.0.1:8000"
+        const val DEFAULT_BACKEND_URL = "https://vboard-fujl.onrender.com"
         const val MAX_BACKEND_URL_LENGTH = 2048
     }
 }

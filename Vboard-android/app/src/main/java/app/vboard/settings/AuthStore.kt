@@ -36,6 +36,8 @@ class AuthStore(context: Context) {
 
     fun getUserName(): String? = prefs.getString(KEY_USER_NAME, null)
 
+    fun getUserEmail(): String? = prefs.getString(KEY_USER_EMAIL, null)
+
     fun saveLogin(tokens: AuthTokens) {
         accessToken = tokens.accessToken
         accessExpiresAtMs = System.currentTimeMillis() + tokens.expiresInSec.toLong() * 1000L

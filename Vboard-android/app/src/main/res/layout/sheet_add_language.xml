@@ -17,8 +17,9 @@
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/add_language_list"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp" />
+        android:layout_height="320dp"
+        android:layout_marginTop="8dp"
+        android:scrollbars="vertical" />
 
     <Button
         android:id="@+id/btn_add_selected"

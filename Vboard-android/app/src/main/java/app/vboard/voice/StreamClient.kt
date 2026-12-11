@@ -51,9 +51,11 @@ class StreamClient(
     private var errorDetail: String? = null
 
     /** Opens the socket and sends `start` on open. False when the URL is unusable. */
-    fun connect(startJson: String): Boolean {
+    fun connect(startJson: String, bearer: String? = null): Boolean {
         val target = url ?: return false
-        val request = Request.Builder().url(target).build()
+        val request = Request.Builder().url(target).apply {
+            if (bearer != null) header("Authorization", "Bearer $bearer")
+        }.build()
         socket = http.newWebSocket(request, socketListener(startJson))
         return true
     }

@@ -25,6 +25,28 @@ class AuthResponseParserTest {
     }
 
     @Test
+    fun acceptsMissingEmailAndName() {
+        val tokens = AuthResponseParser.parse(
+            """{"access_token":"a","refresh_token":"r","expires_in":900,
+                "user":{"id":"usr_1"}}""",
+        )
+        assertNotNull(tokens)
+        assertEquals("", tokens!!.email)
+        assertEquals("", tokens.name)
+    }
+
+    @Test
+    fun acceptsNullEmailAndName() {
+        val tokens = AuthResponseParser.parse(
+            """{"access_token":"a","refresh_token":"r","expires_in":900,
+                "user":{"id":"usr_1","email":null,"name":null}}""",
+        )
+        assertNotNull(tokens)
+        assertEquals("", tokens!!.email)
+        assertEquals("", tokens.name)
+    }
+
+    @Test
     fun rejectsMissingUser() {
         assertNull(
             AuthResponseParser.parse(

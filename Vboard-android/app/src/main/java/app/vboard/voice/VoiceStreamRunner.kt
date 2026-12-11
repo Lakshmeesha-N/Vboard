@@ -55,7 +55,7 @@ class VoiceStreamRunner(
      * Connects and sends `start`. False when the URL is unusable — the
      * caller records without streaming and POSTs at ✓.
      */
-    fun start(baseUrl: String, startJson: String): Boolean {
+    fun start(baseUrl: String, startJson: String, bearer: String? = null): Boolean {
         val stream = StreamClient(baseUrl, object : StreamClient.Listener {
             override fun onOpen() {
                 opened = true
@@ -92,7 +92,7 @@ class VoiceStreamRunner(
             }
         })
         client = stream
-        if (!stream.connect(startJson)) {
+        if (!stream.connect(startJson, bearer)) {
             client = null
             return false
         }

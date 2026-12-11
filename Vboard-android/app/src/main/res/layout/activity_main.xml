@@ -41,47 +41,6 @@
                 android:layout_marginTop="32dp"
                 android:orientation="vertical" />
 
-            <LinearLayout
-                android:id="@+id/dev_url_group"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="Backend server (debug only)"
-                    android:textColor="@color/setup_ivory_60"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <EditText
-                    android:id="@+id/et_backend_url"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:hint="http://127.0.0.1:8000"
-                    android:inputType="textUri"
-                    android:singleLine="true"
-                    android:textColor="@color/setup_ivory"
-                    android:textColorHint="@color/setup_ivory_60" />
-
-                <Button
-                    android:id="@+id/btn_save_url"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Save address" />
-
-                <TextView
-                    android:id="@+id/tv_url_status"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textSize="13sp" />
-            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 

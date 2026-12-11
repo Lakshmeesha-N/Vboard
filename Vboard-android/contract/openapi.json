@@ -1,1 +1,784 @@
-{"openapi":"3.1.0","info":{"title":"Vboard Backend","version":"0.1.0"},"paths":{"/v1/process":{"post":{"summary":"Process Audio","description":"Thin HTTP endpoint for speech processing.","operationId":"process_audio_v1_process_post","requestBody":{"content":{"multipart/form-data":{"schema":{"$ref":"#/components/schemas/Body_process_audio_v1_process_post"}}},"required":true},"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProcessResponse"}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}},"/v1/agent":{"post":{"summary":"Handle Agent","description":"Handle agent and cleanup requests.","operationId":"handle_agent_v1_agent_post","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AgentRequest"}}},"required":true},"responses":{"200":{"description":"Successful Response","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AgentResponse"}}}},"422":{"description":"Validation Error","content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}}}}}}},"components":{"schemas":{"ActionModel":{"properties":{"action":{"type":"string","title":"Action","description":"Action type: insert, replace, or rewrite"},"text":{"type":"string","title":"Text","description":"Text content for the action"},"find":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Find","description":"Target text to find and replace"},"which":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Which","description":"Target occurrence indicator, if any"}},"type":"object","required":["action","text"],"title":"ActionModel","description":"Editing action structure matching client keyboard requirements."},"AgentRequest":{"properties":{"content":{"type":"string","title":"Content"},"languages":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Languages"},"device_id":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Device Id"}},"type":"object","required":["content"],"title":"AgentRequest"},"AgentResponse":{"properties":{"text":{"type":"string","title":"Text"},"used_search":{"type":"boolean","title":"Used Search"},"rounds":{"type":"integer","title":"Rounds"},"note":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Note"},"timing_ms":{"type":"number","title":"Timing Ms"}},"type":"object","required":["text","used_search","rounds","timing_ms"],"title":"AgentResponse"},"Body_process_audio_v1_process_post":{"properties":{"audio":{"type":"string","contentMediaType":"application/octet-stream","title":"Audio","description":"16-bit PCM mono WAV audio file"},"languages":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Languages"},"context_text":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Context Text"},"device_id":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Device Id"}},"type":"object","required":["audio"],"title":"Body_process_audio_v1_process_post"},"HTTPValidationError":{"properties":{"detail":{"items":{"$ref":"#/components/schemas/ValidationError"},"type":"array","title":"Detail"}},"type":"object","title":"HTTPValidationError"},"ProcessResponse":{"properties":{"transcript":{"type":"string","title":"Transcript","description":"Transcribed text output"},"timing_ms":{"type":"number","title":"Timing Ms","description":"Processing time in milliseconds"},"audio_duration_ms":{"type":"integer","title":"Audio Duration Ms","description":"Duration of processed audio in milliseconds"},"action":{"anyOf":[{"$ref":"#/components/schemas/ActionModel"},{"type":"null"}],"description":"Determined editing action or null"},"used_fallback":{"type":"boolean","title":"Used Fallback","description":"Whether fallback action was used","default":false},"note":{"anyOf":[{"type":"string"},{"type":"null"}],"title":"Note","description":"Fallback reason code, if applicable"},"timings_ms":{"anyOf":[{"additionalProperties":{"type":"number"},"type":"object"},{"type":"null"}],"title":"Timings Ms","description":"Per-stage server timings in milliseconds (debug mode only)"}},"type":"object","required":["transcript","timing_ms","audio_duration_ms"],"title":"ProcessResponse","description":"Transcription and action response returned by POST /v1/process."},"ValidationError":{"properties":{"loc":{"items":{"anyOf":[{"type":"string"},{"type":"integer"}]},"type":"array","title":"Location"},"msg":{"type":"string","title":"Message"},"type":{"type":"string","title":"Error Type"},"input":{"title":"Input"},"ctx":{"type":"object","title":"Context"}},"type":"object","required":["loc","msg","type"],"title":"ValidationError"}}}}
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Vboard Backend",
+        "version": "0.1.0"
+    },
+    "paths": {
+        "/v1/process": {
+            "post": {
+                "summary": "Process Audio",
+                "description": "Thin HTTP endpoint for speech processing.",
+                "operationId": "process_audio_v1_process_post",
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Body_process_audio_v1_process_post"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProcessResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/auth/google": {
+            "post": {
+                "summary": "Login With Google",
+                "description": "Verify the Google ID token, find-or-create the user, issue a pair.",
+                "operationId": "login_with_google_v1_auth_google_post",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GoogleLoginRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthTokensResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/auth/refresh": {
+            "post": {
+                "summary": "Refresh Tokens",
+                "description": "Rotate a refresh token: new pair out, old row revoked. Reuse burns the session.",
+                "operationId": "refresh_tokens_v1_auth_refresh_post",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RefreshRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthTokensResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/auth/logout": {
+            "post": {
+                "summary": "Logout Device",
+                "description": "Revoke this device's refresh token(s). Idempotent: always 204 when authed.",
+                "operationId": "logout_device_v1_auth_logout_post",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LogoutRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/auth/logout-all": {
+            "post": {
+                "summary": "Logout Everywhere",
+                "description": "Revoke all of the user's refresh tokens on every device. Always 204 when authed.",
+                "operationId": "logout_everywhere_v1_auth_logout_all_post",
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    }
+                }
+            }
+        },
+        "/v1/me": {
+            "get": {
+                "summary": "Get Me",
+                "description": "Return plan, weekly usage, reset time and streak for the token owner.",
+                "operationId": "get_me_v1_me_get",
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "summary": "Delete Me",
+                "description": "Soft-delete the account: revoke all tokens, wipe devices, keep usage counts.",
+                "operationId": "delete_me_v1_me_delete",
+                "responses": {
+                    "204": {
+                        "description": "Successful Response"
+                    }
+                }
+            },
+            "patch": {
+                "summary": "Update Me Name",
+                "description": "Change only the display name. Blank or over-long names are rejected.",
+                "operationId": "update_me_name_v1_me_patch",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MeNameUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/agent": {
+            "post": {
+                "summary": "Handle Agent",
+                "description": "Handle text cleanup and translation requests.",
+                "operationId": "handle_agent_v1_agent_post",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AgentRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ActionModel": {
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "title": "Action",
+                        "description": "Action type: insert, replace, or rewrite"
+                    },
+                    "text": {
+                        "type": "string",
+                        "title": "Text",
+                        "description": "Text content for the action"
+                    },
+                    "find": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Find",
+                        "description": "Target text to find and replace"
+                    },
+                    "which": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Which",
+                        "description": "Target occurrence indicator, if any"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "action",
+                    "text"
+                ],
+                "title": "ActionModel",
+                "description": "Editing action structure matching client keyboard requirements."
+            },
+            "AgentRequest": {
+                "properties": {
+                    "content": {
+                        "type": "string",
+                        "title": "Content"
+                    },
+                    "languages": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Languages"
+                    },
+                    "device_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Device Id"
+                    },
+                    "app": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "App"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "content"
+                ],
+                "title": "AgentRequest"
+            },
+            "AgentResponse": {
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "title": "Text"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "text"
+                ],
+                "title": "AgentResponse"
+            },
+            "AuthTokensResponse": {
+                "properties": {
+                    "access_token": {
+                        "type": "string",
+                        "title": "Access Token"
+                    },
+                    "refresh_token": {
+                        "type": "string",
+                        "title": "Refresh Token"
+                    },
+                    "expires_in": {
+                        "type": "integer",
+                        "title": "Expires In"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/AuthUser"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "access_token",
+                    "refresh_token",
+                    "expires_in",
+                    "user"
+                ],
+                "title": "AuthTokensResponse"
+            },
+            "AuthUser": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Email"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "title": "AuthUser"
+            },
+            "Body_process_audio_v1_process_post": {
+                "properties": {
+                    "audio": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "title": "Audio",
+                        "description": "16-bit PCM mono WAV audio file"
+                    },
+                    "languages": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Languages"
+                    },
+                    "context_text": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Context Text"
+                    },
+                    "device_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Device Id"
+                    },
+                    "app": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "App",
+                        "description": "Source app name, e.g. Gmail"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "audio"
+                ],
+                "title": "Body_process_audio_v1_process_post"
+            },
+            "GoogleLoginRequest": {
+                "properties": {
+                    "id_token": {
+                        "type": "string",
+                        "title": "Id Token"
+                    },
+                    "device_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Device Id"
+                    },
+                    "app_version": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "App Version"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id_token"
+                ],
+                "title": "GoogleLoginRequest"
+            },
+            "HTTPValidationError": {
+                "properties": {
+                    "detail": {
+                        "items": {
+                            "$ref": "#/components/schemas/ValidationError"
+                        },
+                        "type": "array",
+                        "title": "Detail"
+                    }
+                },
+                "type": "object",
+                "title": "HTTPValidationError"
+            },
+            "LogoutRequest": {
+                "properties": {
+                    "device_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Device Id"
+                    }
+                },
+                "type": "object",
+                "title": "LogoutRequest"
+            },
+            "MeCleanup": {
+                "properties": {
+                    "used": {
+                        "type": "integer",
+                        "title": "Used"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "title": "Limit"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "used",
+                    "limit"
+                ],
+                "title": "MeCleanup"
+            },
+            "MeNameUpdate": {
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "title": "Name"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name"
+                ],
+                "title": "MeNameUpdate"
+            },
+            "MeResponse": {
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/MeUser"
+                    },
+                    "plan": {
+                        "type": "string",
+                        "title": "Plan"
+                    },
+                    "voice": {
+                        "$ref": "#/components/schemas/MeVoice"
+                    },
+                    "cleanup": {
+                        "$ref": "#/components/schemas/MeCleanup"
+                    },
+                    "streak_days": {
+                        "type": "integer",
+                        "title": "Streak Days"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "user",
+                    "plan",
+                    "voice",
+                    "cleanup",
+                    "streak_days"
+                ],
+                "title": "MeResponse"
+            },
+            "MeUser": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "title": "Id"
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Email"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "title": "MeUser"
+            },
+            "MeVoice": {
+                "properties": {
+                    "words_used": {
+                        "type": "integer",
+                        "title": "Words Used"
+                    },
+                    "words_limit": {
+                        "type": "integer",
+                        "title": "Words Limit"
+                    },
+                    "resets_at": {
+                        "type": "string",
+                        "title": "Resets At"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "words_used",
+                    "words_limit",
+                    "resets_at"
+                ],
+                "title": "MeVoice"
+            },
+            "ProcessResponse": {
+                "properties": {
+                    "action": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ActionModel"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Determined editing action or null"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Note",
+                        "description": "Fallback reason code, if applicable"
+                    }
+                },
+                "type": "object",
+                "title": "ProcessResponse",
+                "description": "Slim action response returned by POST /v1/process."
+            },
+            "RefreshRequest": {
+                "properties": {
+                    "refresh_token": {
+                        "type": "string",
+                        "title": "Refresh Token"
+                    },
+                    "device_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Device Id"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "refresh_token"
+                ],
+                "title": "RefreshRequest"
+            },
+            "ValidationError": {
+                "properties": {
+                    "loc": {
+                        "items": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "integer"
+                                }
+                            ]
+                        },
+                        "type": "array",
+                        "title": "Location"
+                    },
+                    "msg": {
+                        "type": "string",
+                        "title": "Message"
+                    },
+                    "type": {
+                        "type": "string",
+                        "title": "Error Type"
+                    },
+                    "input": {
+                        "title": "Input"
+                    },
+                    "ctx": {
+                        "type": "object",
+                        "title": "Context"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "loc",
+                    "msg",
+                    "type"
+                ],
+                "title": "ValidationError"
+            }
+        }
+    }
+}

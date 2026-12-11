@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Minimal OkHttp client for `POST {baseUrl}/v1/process` (multipart) and
  * `POST {baseUrl}/v1/agent` (JSON `{content, device_id}`, never `languages`).
+ * Voice and agent calls carry the login Bearer token; callers refresh it.
  * Network only; parsing lives in [ProcessResponseParser]/[AgentResponseParser].
  * Call [cancel] to abort an in-flight request (IME view going away).
  */
@@ -23,6 +24,7 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
     private val authEndpoint: String = baseUrl.trimEnd('/') + PATH_AUTH
     private val refreshEndpoint: String = baseUrl.trimEnd('/') + PATH_REFRESH
     private val logoutEndpoint: String = baseUrl.trimEnd('/') + PATH_LOGOUT
+    private val meEndpoint: String = baseUrl.trimEnd('/') + PATH_ME
     private val http: OkHttpClient = client ?: OkHttpClient.Builder()
         .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -44,6 +46,7 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
         languages: String,
         contextText: String,
         deviceId: String,
+        bearer: String? = null,
     ): Result {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart(PART_AUDIO, AUDIO_FILE_NAME, wav.toRequestBody(AUDIO_MEDIA_TYPE))
@@ -51,7 +54,9 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
             .addFormDataPart(PART_DEVICE_ID, deviceId)
             .apply { if (contextText.isNotEmpty()) addFormDataPart(PART_CONTEXT, contextText) }
             .build()
-        val call = http.newCall(Request.Builder().url(endpoint).post(form).build())
+        val request = Request.Builder().url(endpoint).post(form)
+        if (bearer != null) request.header("Authorization", "Bearer $bearer")
+        val call = http.newCall(request.build())
         active = call
         try {
             call.execute().use { response ->
@@ -71,13 +76,13 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
         active?.cancel()
     }
 
-    /** Blocking; call off the main thread. Sends `{content, device_id}` only. */
+    /** Blocking; call off the main thread. Sends `{content, device_id}` + Bearer. */
     @Throws(IOException::class)
-    fun agent(content: String, deviceId: String): Result {
+    fun agent(content: String, deviceId: String, bearer: String? = null): Result {
         val payload = JSONObject().put("content", content).put("device_id", deviceId).toString()
-        val call = agentHttp.newCall(
-            Request.Builder().url(agentEndpoint).post(payload.toRequestBody(JSON_MEDIA_TYPE)).build(),
-        )
+        val request = Request.Builder().url(agentEndpoint).post(payload.toRequestBody(JSON_MEDIA_TYPE))
+        if (bearer != null) request.header("Authorization", "Bearer $bearer")
+        val call = agentHttp.newCall(request.build())
         active = call
         try {
             call.execute().use { response ->
@@ -102,6 +107,29 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
             .toString()
         val call = agentHttp.newCall(
             Request.Builder().url(refreshEndpoint).post(payload.toRequestBody(JSON_MEDIA_TYPE)).build(),
+        )
+        active = call
+        try {
+            call.execute().use { response ->
+                val body = try {
+                    response.body?.string() ?: ""
+                } catch (_: IOException) {
+                    ""
+                }
+                return Result(response.code, body)
+            }
+        } finally {
+            active = null
+        }
+    }
+
+    /** Blocking; call off the main thread. GET with Bearer. */
+    @Throws(IOException::class)
+    fun me(bearer: String): Result {
+        val call = http.newCall(
+            Request.Builder().url(meEndpoint)
+                .header("Authorization", "Bearer $bearer")
+                .get().build(),
         )
         active = call
         try {
@@ -174,6 +202,7 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
         const val PATH_AUTH = "/v1/auth/google"
         const val PATH_REFRESH = "/v1/auth/refresh"
         const val PATH_LOGOUT = "/v1/auth/logout"
+        const val PATH_ME = "/v1/me"
         const val CONNECT_TIMEOUT_MS = 5_000L
         const val CALL_TIMEOUT_MS = 20_000L
         const val CALL_TIMEOUT_AGENT_MS = 25_000L

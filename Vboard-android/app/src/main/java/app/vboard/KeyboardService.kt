@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import app.vboard.settings.MainActivity
 import app.vboard.settings.SettingsStore
+import app.vboard.settings.AuthStore
+import app.vboard.settings.TokenProvider
 import app.vboard.suggest.SuggestionController
 import app.vboard.voice.StreamMessages
 import app.vboard.voice.VoiceStreamRunner
@@ -47,6 +49,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var settings: SettingsStore? = null
+    private var authStore: AuthStore? = null
+    private var tokenProvider: TokenProvider? = null
     private var backend: BackendClient? = null
     private var lastBackendUrl: String? = null
     private var sendJob: Job? = null
@@ -228,6 +232,11 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             openSetup()
             return
         }
+        if (!sessionAllowsNetwork()) {
+            toast(MSG_SIGN_IN_REQUIRED)
+            openSetup()
+            return
+        }
         clearPendingWav()
         // Stream-first: connect now so mic slices flow live; when the socket
         // never opens the take still records and POSTs at ✓.
@@ -257,6 +266,11 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
         if (ContextPolicy.isPasswordInputType(inputType)) {
             toast(MSG_PASSWORD_DISABLED)
+            return
+        }
+        if (!sessionAllowsNetwork()) {
+            toast(MSG_SIGN_IN_REQUIRED)
+            openSetup()
             return
         }
         val current = ed.readFullText(inputType, ContextPolicy.CONTEXT_MAX_CHARS)
@@ -477,14 +491,20 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
      * Connects the WS stream at record start so mic slices flow live. The
      * `start` frame mirrors POST /v1/process: same `device_id`, same
      * `languages` CSV, same capped box text (`box_text`), plus the source
-     * app package (`app`). Null when the URL is unusable — recording still
-     * proceeds and POSTs at ✓. Never throws.
+     * app package (`app`). The socket handshake carries the login Bearer
+     * token. Null when the URL is unusable or no usable memory token exists —
+     * recording still proceeds and POSTs at ✓ (the POST path heals the
+     * session or asks for sign-in). Never throws.
      */
     private fun prepareStream(): VoiceStreamRunner? {
         return try {
             val store = store()
             val baseUrl = store.getBackendUrl()
             if (StreamMessages.toWebSocketUrl(baseUrl) == null) return null
+            val nowMs = System.currentTimeMillis()
+            val bearer = auth().accessToken
+                ?.takeIf { TokenProvider.isUsable(nowMs, auth().accessExpiresAtMs) }
+                ?: return null
             val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
             val full = editor?.readFullText(inputType, ContextPolicy.CONTEXT_MAX_CHARS)
             val boxText = if (full != null && full.reliable) capContextText(full) else ""
@@ -515,7 +535,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
                     }
                 },
             )
-            if (runner.start(baseUrl, startJson)) runner else null
+            if (runner.start(baseUrl, startJson, bearer)) runner else null
         } catch (_: Exception) {
             null
         }
@@ -645,10 +665,14 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             val started = SystemClock.elapsedRealtime()
             val outcome: SendOutcome = try {
                 val res = withContext(Dispatchers.IO) {
-                    client.processAudio(wav, languages, contextText, deviceId)
+                    sendProcessWithAuth(client, wav, languages, contextText, deviceId)
                 }
-                Log.d(TAG, "got status=" + res.httpCode + " elapsedMs=" + (SystemClock.elapsedRealtime() - started))
-                SendOutcome.Done(res.httpCode, ProcessResponseParser.parse(res.body))
+                if (res == null) {
+                    SendOutcome.SignInRequired
+                } else {
+                    Log.d(TAG, "got status=" + res.httpCode + " elapsedMs=" + (SystemClock.elapsedRealtime() - started))
+                    SendOutcome.Done(res.httpCode, ProcessResponseParser.parse(res.body))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -663,6 +687,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             when (outcome) {
                 is SendOutcome.Done -> applyProcessResult(outcome.code, outcome.response)
                 SendOutcome.Failed -> toast(MSG_NO_CONNECTION)
+                SendOutcome.SignInRequired -> toast(MSG_SIGN_IN_REQUIRED)
             }
             // A newer recording owns the pill; don't clobber it.
             if (!recording) keyboardView?.showIdleBar()
@@ -769,12 +794,15 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             val started = SystemClock.elapsedRealtime()
             val outcome: AgentOutcome = try {
                 val res = withContext(Dispatchers.IO) {
-                    client.agent(content, deviceId)
+                    sendAgentWithAuth(client, content, deviceId)
                 }
-                Log.d(TAG, "agent got status=" + res.httpCode + " elapsedMs=" + (SystemClock.elapsedRealtime() - started))
-                if (res.httpCode == 422) {
+                if (res == null) {
+                    AgentOutcome.SignInRequired
+                } else if (res.httpCode == 422) {
+                    Log.d(TAG, "agent got status=" + res.httpCode + " elapsedMs=" + (SystemClock.elapsedRealtime() - started))
                     AgentOutcome.Done(res.httpCode, null, AgentResponseParser.parseErrorDetail(res.body))
                 } else {
+                    Log.d(TAG, "agent got status=" + res.httpCode + " elapsedMs=" + (SystemClock.elapsedRealtime() - started))
                     AgentOutcome.Done(res.httpCode, AgentResponseParser.parse(res.body), null)
                 }
             } catch (e: CancellationException) {
@@ -795,6 +823,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
                     }
                 }
                 AgentOutcome.Failed -> toast(MSG_NO_CONNECTION)
+                AgentOutcome.SignInRequired -> toast(MSG_SIGN_IN_REQUIRED)
             }
             // A newer recording owns the pill; don't clobber it.
             if (!recording) keyboardView?.showIdleBar()
@@ -873,6 +902,60 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     private fun store(): SettingsStore =
         settings ?: SettingsStore(this).also { settings = it }
 
+    private fun auth(): AuthStore = authStore ?: AuthStore(this).also { authStore = it }
+
+    private fun tokens(): TokenProvider =
+        tokenProvider ?: TokenProvider(store(), auth()).also { tokenProvider = it }
+
+    /** Memory token usable now, or a refresh token so the POST path can heal silently. */
+    private fun sessionAllowsNetwork(): Boolean {
+        val a = auth()
+        if (a.accessToken?.takeIf { TokenProvider.isUsable(System.currentTimeMillis(), a.accessExpiresAtMs) } != null) {
+            return true
+        }
+        return a.getRefreshToken() != null
+    }
+
+    /**
+     * Bearer POST with one silent refresh-and-retry on 401. Null when signed
+     * out or the session is dead — callers toast the sign-in message.
+     * Transport errors propagate to the caller's catch (no-connection toast).
+     */
+    private suspend fun sendProcessWithAuth(
+        client: BackendClient,
+        wav: ByteArray,
+        languages: String,
+        contextText: String,
+        deviceId: String,
+    ): BackendClient.Result? {
+        var bearer = tokens().validAccessToken() ?: return null
+        var res = client.processAudio(wav, languages, contextText, deviceId, bearer)
+        if (res.httpCode == 401) {
+            if (tokens().refreshNow() !is TokenProvider.RefreshOutcome.Success) return null
+            bearer = tokens().validAccessToken() ?: return null
+            res = client.processAudio(wav, languages, contextText, deviceId, bearer)
+            if (res.httpCode == 401) return null
+        }
+        return res
+    }
+
+    /** Same Bearer + one-refresh-retry rule for the agent call. Null when signed out. */
+    private suspend fun sendAgentWithAuth(
+        client: BackendClient,
+        content: String,
+        deviceId: String,
+    ): BackendClient.Result? {
+        var bearer = tokens().validAccessToken() ?: return null
+        var res = client.agent(content, deviceId, bearer)
+        if (res.httpCode == 401) {
+            if (tokens().refreshNow() !is TokenProvider.RefreshOutcome.Success) return null
+            bearer = tokens().validAccessToken() ?: return null
+            res = client.agent(content, deviceId, bearer)
+            if (res.httpCode == 401) return null
+        }
+        return res
+    }
+
     /**
      * Gboard-like auto-caps: arms one-shot shift at a sentence start
      * (empty box, fresh line, or after ". "). Reads only a short tail
@@ -903,11 +986,13 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
 
     private sealed interface SendOutcome {
         data object Failed : SendOutcome
+        data object SignInRequired : SendOutcome
         data class Done(val code: Int, val response: ProcessResponse?) : SendOutcome
     }
 
     private sealed interface AgentOutcome {
         data object Failed : AgentOutcome
+        data object SignInRequired : AgentOutcome
         data class Done(val code: Int, val response: AgentResponse?, val errorDetail: String?) : AgentOutcome
     }
 
@@ -928,6 +1013,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         private const val MSG_SELECTION_UNSURE = "Couldn't replace selected text. Kept current text."
         private const val MSG_NOTHING_TO_CLEAN = "Nothing to clean up"
         private const val MSG_AGENT_FAILED = "Couldn't clean up. Try again."
+        private const val MSG_SIGN_IN_REQUIRED = "Please sign in to use voice & AI"
         private const val MSG_PASSWORD_DISABLED = "Voice & AI disabled in password fields"
     }
 }

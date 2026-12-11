@@ -75,9 +75,21 @@ class WelcomeActivity : AppCompatActivity() {
         welcomeGroup.visibility = View.VISIBLE
     }
 
-    /** Login-only screen: hand off to setup immediately after login. */
+    /** Post-login router: cached state decides, never waits on the network. */
     private fun showLoggedIn() {
-        startActivity(Intent(this, MainActivity::class.java))
+        val target = when (
+            HomeRouter.decide(auth.isLoggedIn(), SetupCheck.isComplete(this))
+        ) {
+            HomeRouter.Route.WELCOME -> null
+            HomeRouter.Route.SETUP -> MainActivity::class.java
+            HomeRouter.Route.HOME -> HomeActivity::class.java
+        }
+        if (target == null) {
+            auth.clear()
+            showWelcome()
+            return
+        }
+        startActivity(Intent(this, target))
         finish()
     }
 
