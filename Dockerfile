@@ -6,12 +6,12 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml ./
-COPY alembic.ini ./
-COPY alembic ./alembic
-COPY app ./app
-COPY app/prompts/*.md ./app/prompts/
-COPY scripts ./scripts
+COPY Vboard_backend/pyproject.toml ./
+COPY Vboard_backend/alembic.ini ./
+COPY Vboard_backend/alembic ./alembic
+COPY Vboard_backend/app ./app
+COPY Vboard_backend/app/prompts/*.md ./app/prompts/
+COPY Vboard_backend/scripts ./scripts
 
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir .
