@@ -58,8 +58,9 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     private var shiftKey: KeyButton? = null
     private var backspaceKey: KeyButton? = null
     private val letterKeys = mutableListOf<KeyButton>()
-    /** Gap-gesture state: host view -> pointer id -> key that got the DOWN. */
-    private val gapTargets = mutableMapOf<View, MutableMap<Int, KeyButton>>()
+    /** Gap-gesture state: pointer id -> key that took the DOWN. Shared by all rows. */
+    private val gapTargets = mutableMapOf<Int, KeyButton>()
+    private val gapDownMs = mutableMapOf<Int, Long>()
 
     init {
         orientation = VERTICAL
@@ -85,17 +86,10 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         buildRows()
         // Taps landing between rows (or on padding) type the nearest key
         // instead of dying. Keys and bars take their own touches, so this
-        // only ever sees the dead areas. Disabled in small mode, where a
-        // tap outside the pill must fall through to the app.
-        setOnTouchListener { v, e ->
-            if (minimized || keyRows.isEmpty()) return@setOnTouchListener false
-            if (e.actionMasked == MotionEvent.ACTION_MOVE) return@setOnTouchListener true
-            val key = if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
-                null
-            } else {
-                nearestAcrossRows(e.x, e.y)
-            }
-            forwardGapTouch(v, key, e)
+        // only ever sees the dead areas. In small mode a DOWN outside the
+        // pill falls through to the app (handled inside forwardGapTouch).
+        setOnTouchListener { _, e ->
+            forwardGapTouch(e, nearestAcrossRows(e.x, e.y))
         }
         ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
             // Small mode owns its padding (transparent full layer); touching
@@ -133,7 +127,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         cancelKeyRepeats()
         for (row in keyRows) removeView(row)
         keyRows.clear()
-        gapTargets.clear()
+        cancelAllGapTargets()
         letterKeys.clear()
         shiftKey = null
         backspaceKey = null
@@ -143,6 +137,16 @@ class KeyboardView(context: Context) : LinearLayout(context) {
 
     fun cancelKeyRepeats() {
         backspaceKey?.stopRepeat()
+    }
+
+    /** Clears every key highlight and drops gap gestures; safe when idle. */
+    fun clearKeyPresses() {
+        cancelAllGapTargets()
+        for (row in keyRows) {
+            for (i in 0 until row.childCount) {
+                (row.getChildAt(i) as? KeyButton)?.cancelPress()
+            }
+        }
     }
 
     fun showIdleBar() {
@@ -193,12 +197,14 @@ class KeyboardView(context: Context) : LinearLayout(context) {
 
     /** Hides keys and top bar; only the pill shows, pinned to the right edge. */
     fun showMinimized() {
+        clearKeyPresses()
         minimized = true
         syncMinimizedVisibility()
     }
 
     /** Restores keys and top bar; the pill hides. */
     fun showFullKeyboard() {
+        clearKeyPresses()
         minimized = false
         syncMinimizedVisibility()
         showIdleBar()
@@ -519,39 +525,79 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         // instead of dying. Key touches never reach here, so this only
         // ever sees the dead areas; KeyButton ignores coordinates, so the
         // raw event can be forwarded as-is.
-        row.setOnTouchListener { v, e ->
-            if (e.actionMasked == MotionEvent.ACTION_MOVE) return@setOnTouchListener true
-            val key = if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
-                null
-            } else {
-                nearestInRow(buttons, e.getX(e.actionIndex))
-            }
-            forwardGapTouch(v, key, e)
+        row.setOnTouchListener { _, e ->
+            forwardGapTouch(e, nearestInRow(buttons, e.getX(e.actionIndex)))
         }
         addView(row)
         keyRows += row
         return buttons
     }
 
-    /** Forwards one gap-tap gesture to the key that took its DOWN. */
-    private fun forwardGapTouch(host: View, key: KeyButton?, event: MotionEvent): Boolean {
-        val targets = gapTargets.getOrPut(host) { mutableMapOf() }
+    /**
+     * Routes one gap-tap event to the key that took its DOWN. An UP for an
+     * unknown pointer belongs to another view, so it is never stolen; that
+     * plus the key's own DOWN guard closes the stuck-highlight race.
+     */
+    private fun forwardGapTouch(event: MotionEvent, key: KeyButton?): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                // In small mode a tap outside the pill falls through to the app.
+                if (minimized) return false
                 val target = key ?: return true
-                targets[event.getPointerId(event.actionIndex)] = target
+                sweepStaleGapTargets()
+                try {
+                    val id = event.getPointerId(event.actionIndex)
+                    gapTargets[id] = target
+                    gapDownMs[id] = SystemClock.uptimeMillis()
+                } catch (_: Exception) {
+                    return true
+                }
                 target.dispatchTouchEvent(event)
+                return true
             }
+            MotionEvent.ACTION_MOVE -> return ownsGapPointer(event)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                val id = event.getPointerId(event.actionIndex)
-                (targets.remove(id) ?: key ?: return true).dispatchTouchEvent(event)
+                val target = removeGapTarget(event) ?: return false
+                target.dispatchTouchEvent(event)
+                return true
             }
             MotionEvent.ACTION_CANCEL -> {
-                targets.values.forEach { it.dispatchTouchEvent(event) }
-                targets.clear()
+                cancelAllGapTargets()
+                return true
             }
         }
-        return true
+        return false
+    }
+
+    private fun ownsGapPointer(event: MotionEvent): Boolean =
+        try {
+            gapTargets.containsKey(event.getPointerId(event.actionIndex))
+        } catch (_: Exception) {
+            false
+        }
+
+    private fun removeGapTarget(event: MotionEvent): KeyButton? =
+        try {
+            val id = event.getPointerId(event.actionIndex)
+            gapDownMs.remove(id)
+            gapTargets.remove(id)
+        } catch (_: Exception) {
+            null
+        }
+
+    /** Cancels gap gestures whose UP never arrived; heals the stuck highlight. */
+    private fun sweepStaleGapTargets() {
+        val now = SystemClock.uptimeMillis()
+        gapDownMs.filterValues { now - it > GAP_STALE_MS }.keys.toList().forEach { id ->
+            gapTargets.remove(id)?.cancelPress()
+            gapDownMs.remove(id)
+        }
+    }
+
+    private fun cancelAllGapTargets() {
+        gapTargets.values.forEach { it.cancelPress() }
+        gapTargets.clear()
+        gapDownMs.clear()
     }
 
     /** Nearest key to a horizontal gap tap; ties go to the earlier key. */
@@ -594,6 +640,8 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         private const val KEY_ROW_HEIGHT_DP = 51
         /** Beat between ?123/ABC tap highlight and the layer swap. */
         private const val SYMBOLS_TOGGLE_DELAY_MS = 120L
+        /** Gap DOWN older than this with no UP is a lost gesture; healed on next DOWN. */
+        private const val GAP_STALE_MS = 3000L
         // Letters-only bump for visibility (+2sp over the shared label size).
         // Numbers, symbols (?123 layer), comma/period use KEY_LABEL_SP;
         // modifiers (?123/ABC, Shift, Backspace, Enter) use

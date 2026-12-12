@@ -45,6 +45,8 @@ class KeyButton @JvmOverloads constructor(
             onLongPress?.invoke()
         }
     }
+    /** True between our DOWN and its UP/CANCEL; strays without DOWN are ignored. */
+    private var touchActive = false
 
     init {
         isFocusable = false
@@ -77,16 +79,26 @@ class KeyButton @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        cancelPress()
+        super.onDetachedFromWindow()
+    }
+
+    /**
+     * Drops any in-flight touch state without firing. Used when a gesture's
+     * UP was lost (the stuck-highlight race) and on lifecycle teardown.
+     */
+    fun cancelPress() {
         removeCallbacks(longPressRunnable)
         stopRepeat()
         isPressed = false
+        touchActive = false
         longPressFired = false
-        super.onDetachedFromWindow()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                touchActive = true
                 longPressFired = false
                 isPressed = true
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -104,10 +116,15 @@ class KeyButton @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
                 stopRepeat()
+                val wasActive = touchActive
+                touchActive = false
                 isPressed = false
                 val fired = longPressFired
                 longPressFired = false
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    // A gap gesture owned by another view can deliver its UP
+                    // here; never fire for a DOWN we never saw.
+                    if (!wasActive) return false
                     performClick()
                     if (!fired && !fireOnDown) onKeyDown?.invoke()
                 }

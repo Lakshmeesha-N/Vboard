@@ -133,6 +133,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         keyboardView?.cancelKeyRepeats()
+        // Lost-UP insurance: a gap gesture can strand a highlight.
+        keyboardView?.clearKeyPresses()
         keyboardView?.resetShift()
         keyboardView?.showLetters()
         stopRecordingSilently()
