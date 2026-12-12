@@ -109,6 +109,11 @@ async def stream_endpoint(websocket: WebSocket) -> None:
         await websocket.close(code=_CODE_BAD_REQUEST)
         return
     parsed_langs = parse_languages(languages_raw)
+    logger.info(
+        "Stream start: device={} langs={}",
+        device_id or "none",
+        len(parsed_langs) if parsed_langs else 0,
+    )
 
     # Accounts gate: skipped entirely when AUTH_REQUIRED=false.
     # Lazy imports keep the app bootable without jwt/sqlalchemy installed.
@@ -196,9 +201,11 @@ async def stream_endpoint(websocket: WebSocket) -> None:
     reader = asyncio.create_task(read_phone())
     gen = provider.stream_transcribe(feed(), languages=parsed_langs)
     final_text = ""
+    partials = 0
     try:
         async for event in gen:
             if event.kind == "partial":
+                partials += 1
                 try:
                     await websocket.send_json(
                         {"type": "partial", "text": event.text}
@@ -208,10 +215,18 @@ async def stream_endpoint(websocket: WebSocket) -> None:
             else:
                 final_text = event.text
     except RateLimitedError as exc:
+        logger.warning(
+            "Stream error: device={} code={} error={}",
+            device_id or "none", _CODE_RATE_LIMITED, type(exc).__name__,
+        )
         await _send_error(websocket, _CODE_RATE_LIMITED, str(exc) or "Rate limited")
         await websocket.close(code=_CODE_RATE_LIMITED)
         return
     except (InvalidAudioError, MetaApiError) as exc:
+        logger.warning(
+            "Stream error: device={} code={} error={}",
+            device_id or "none", _CODE_UPSTREAM, type(exc).__name__,
+        )
         await _send_error(websocket, _CODE_UPSTREAM, str(exc) or "Upstream error")
         await websocket.close(code=_CODE_UPSTREAM)
         return
@@ -264,13 +279,15 @@ async def stream_endpoint(websocket: WebSocket) -> None:
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     logger.info(
         "Stream timings for device {}: chunks={}, bytes={}, elapsed_ms={:.2f}, "
-        "cut={}, action_type={}, used_fallback={}, fallback_reason={}, "
-        "prompt_tokens={}, completion_tokens={}",
+        "cut={}, partials={}, words={}, action_type={}, used_fallback={}, "
+        "fallback_reason={}, prompt_tokens={}, completion_tokens={}",
         device_id or "none",
         state["chunks"],
         state["bytes"],
         elapsed_ms,
         cut["at_max"],
+        partials,
+        len(final_text.split()),
         action_model.action if action_model else "none",
         action_res.used_fallback,
         action_res.fallback_reason or "none",

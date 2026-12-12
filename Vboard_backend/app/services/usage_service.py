@@ -125,9 +125,31 @@ def _today_row(session: Session, user_id: int) -> UsageDaily:
         select(UsageDaily).where(UsageDaily.user_id == user_id, UsageDaily.day == today)
     ).scalar_one_or_none()
     if row is None:
-        row = UsageDaily(user_id=user_id, day=today)
+        # Explicit zeros: SQLAlchemy column defaults materialize only at
+        # flush, so attribute reads before that return None (-> TypeError).
+        row = UsageDaily(
+            user_id=user_id, day=today, words=0, audio_seconds=0.0,
+            cleanups=0, cleanup_chars=0,
+        )
         session.add(row)
     return row
+
+
+def _error_location(exc: BaseException) -> str:
+    """Code location of the failure as file:line in func — no values, ever."""
+    import traceback
+
+    frames = traceback.extract_tb(exc.__traceback__)
+    # Innermost app frame; stdlib/site-packages frames carry no signal.
+    for frame in reversed(frames):
+        filename = frame.filename.replace("\\", "/")
+        if "/app/" in filename or filename.startswith("app/"):
+            tail = filename.rsplit("/app/", 1)[-1]
+            return f"app/{tail}:{frame.lineno} in {frame.name}"
+    if frames:
+        last = frames[-1]
+        return f"{last.filename}:{last.lineno} in {last.name}"
+    return "unknown location"
 
 
 def upsert_device(
@@ -188,8 +210,11 @@ def record_voice(
             _touch_device(session, user_id, device_id)
     except Exception as exc:
         logger.warning(
-            "Usage write failed: words={} error={}", words, type(exc).__name__
+            "Usage write failed: words={} error={} at {}",
+            words, type(exc).__name__, _error_location(exc),
         )
+    else:
+        logger.info("Usage saved: words={}", words)
 
 
 def record_cleanup(user_id: int, content_chars: int) -> None:
@@ -204,7 +229,12 @@ def record_cleanup(user_id: int, content_chars: int) -> None:
             row.cleanups += 1
             row.cleanup_chars += max(content_chars, 0)
     except Exception as exc:
-        logger.warning("Cleanup write failed: error={}", type(exc).__name__)
+        logger.warning(
+            "Cleanup write failed: error={} at {}",
+            type(exc).__name__, _error_location(exc),
+        )
+    else:
+        logger.info("Usage saved: cleanups=1")
 
 
 def resets_at_ist(now: datetime | None = None) -> str:
