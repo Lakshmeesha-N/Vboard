@@ -56,7 +56,7 @@ class Settings(BaseSettings):
         description="Maximum allowed audio duration in seconds",
     )
     SILENCE_RMS_THRESHOLD: float = Field(
-        default=20.0,
+        default=5.0,
         description="RMS amplitude threshold below which audio is treated as silent",
     )
 
