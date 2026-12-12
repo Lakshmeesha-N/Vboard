@@ -9,9 +9,9 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
- * Single owner of token state. Every refresh goes through [mutex], so two
- * simultaneous callers can never reuse the same rotation refresh token
- * (reuse burns the whole session server-side).
+ * Shared owner of token state: one process-wide refresh flight, so two
+ * simultaneous callers (IME, Home, Setup, Welcome) can never reuse the same
+ * rotation refresh token (reuse burns the whole session server-side).
  * Rotation rule: on 200 the new pair is saved BEFORE anything else is returned.
  * Not wired to voice calls. Never logs tokens.
  */
@@ -19,8 +19,6 @@ class TokenProvider(
     private val store: SettingsStore,
     private val auth: AuthStore,
 ) {
-    private val mutex = Mutex()
-
     sealed interface RefreshOutcome {
         data class Success(val userName: String) : RefreshOutcome
         data object InvalidGrant : RefreshOutcome
@@ -68,6 +66,12 @@ class TokenProvider(
     }
 
     companion object {
+        /**
+         * Process-wide flight: every owner (IME service, Home, Setup,
+         * Welcome) shares this lock, so two screens can never refresh with
+         * the same token at once — the server burns the session on reuse.
+         */
+        private val mutex = Mutex()
         const val SAFETY_MARGIN_MS = 60_000L
 
         /** Pure expiry-margin check (JVM-tested). */
