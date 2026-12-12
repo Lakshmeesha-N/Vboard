@@ -81,7 +81,7 @@ Before writing network code (F5), read `contract/openapi.json`. If missing, **ST
 - `device_id`: Random UUID generated once on first run and saved in `SharedPreferences`.
 - `context_text`: Full current textbox text (max ~10,000 chars; may be empty).
 - `languages`: 1 to 5 language names joined by a comma with **NO spaces** (e.g., `Kannada,Hindi,English`), in the order picked by the user (`UNVERIFIED` whether order matters to backend).
-  - **Allowed names (25, exact spelling):** `Arabic`, `Bengali`, `Dutch`, `English`, `French`, `German`, `Hebrew`, `Hindi`, `Indonesian`, `Italian`, `Japanese`, `Kannada`, `Korean`, `Malay`, `Mandarin Chinese`, `Marathi`, `Polish`, `Portuguese`, `Spanish`, `Tagalog`, `Tamil`, `Telugu`, `Thai`, `Turkish`, `Vietnamese`.
+  - **Allowed names (23, exact spelling):** `Assamese`, `Bengali`, `Bodo`, `Dogri`, `English`, `Gujarati`, `Hindi`, `Kannada`, `Kashmiri`, `Konkani`, `Maithili`, `Malayalam`, `Manipuri`, `Marathi`, `Nepali`, `Odia`, `Punjabi`, `Sanskrit`, `Santali`, `Sindhi`, `Tamil`, `Telugu`, `Urdu`.
 
 ### Response (verified)
 - Fields: `transcript`, `timing_ms`, `audio_duration_ms`, `action` (object or `null`), `used_fallback`, `note`, `timings_ms` (debug only).

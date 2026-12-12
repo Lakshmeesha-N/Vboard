@@ -7,11 +7,11 @@ object LanguageList {
     val PINNED = listOf("Kannada", "Hindi", "English")
 
     val ALL = listOf(
-        "Arabic", "Bengali", "Dutch", "English", "French",
-        "German", "Hebrew", "Hindi", "Indonesian", "Italian",
-        "Japanese", "Kannada", "Korean", "Malay", "Mandarin Chinese",
-        "Marathi", "Polish", "Portuguese", "Spanish", "Tagalog",
-        "Tamil", "Telugu", "Thai", "Turkish", "Vietnamese"
+        "Assamese", "Bengali", "Bodo", "Dogri", "English",
+        "Gujarati", "Hindi", "Kannada", "Kashmiri", "Konkani",
+        "Maithili", "Malayalam", "Manipuri", "Marathi", "Nepali",
+        "Odia", "Punjabi", "Sanskrit", "Santali", "Sindhi",
+        "Tamil", "Telugu", "Urdu"
     )
 
     fun pickerOrder(): List<String> =
@@ -43,18 +43,28 @@ object LanguageList {
 
     /** Native-script second line; null for Latin-script languages (no second line). */
     val NATIVE_SCRIPT = mapOf(
-        "Arabic" to "العربية",
+        "Assamese" to "অসমীয়া",
         "Bengali" to "বাংলা",
-        "Hebrew" to "עברית",
+        "Bodo" to "बड़ो",
+        "Dogri" to "डोगरी",
+        "Gujarati" to "ગુજરાતી",
         "Hindi" to "हिन्दी",
-        "Japanese" to "日本語",
         "Kannada" to "ಕನ್ನಡ",
-        "Korean" to "한국어",
-        "Mandarin Chinese" to "中文",
+        "Kashmiri" to "कॉशुर",
+        "Konkani" to "कोंकणी",
+        "Maithili" to "मैथिली",
+        "Malayalam" to "മലയാളം",
+        "Manipuri" to "মণিপুরী",
         "Marathi" to "मराठी",
+        "Nepali" to "नेपाली",
+        "Odia" to "ଓଡ଼ିଆ",
+        "Punjabi" to "ਪੰਜਾਬੀ",
+        "Sanskrit" to "संस्कृतम्",
+        "Santali" to "संताली",
+        "Sindhi" to "सिन्धी",
         "Tamil" to "தமிழ்",
         "Telugu" to "తెలుగు",
-        "Thai" to "ไทย",
+        "Urdu" to "اردو",
     )
 
     fun nativeScript(name: String): String? = NATIVE_SCRIPT[name]

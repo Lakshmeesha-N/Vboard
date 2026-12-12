@@ -7,10 +7,11 @@ import org.junit.Test
 
 class LanguageListTest {
     @Test
-    fun all_holds25ExactNames() {
-        assertEquals(25, LanguageList.ALL.size)
-        assertTrue(LanguageList.ALL.contains("Mandarin Chinese"))
+    fun all_holds23ExactNames() {
+        assertEquals(23, LanguageList.ALL.size)
+        assertTrue(LanguageList.ALL.contains("Urdu"))
         assertTrue(LanguageList.ALL.contains("Kannada"))
+        assertFalse(LanguageList.ALL.contains("Mandarin Chinese"))
     }
 
     @Test
@@ -113,12 +114,12 @@ class LanguageListTest {
         assertEquals(
             listOf(
                 "Kannada", "Hindi", "Tamil", "Telugu",
-                "English", "Arabic", "Bengali", "Dutch"
+                "English", "Assamese", "Bengali", "Bodo"
             ),
             LanguageList.addSheetOrder(listOf("French", "German")).take(8)
         )
         assertEquals(
-            listOf("Tamil", "Telugu", "English", "Arabic"),
+            listOf("Tamil", "Telugu", "English", "Assamese"),
             LanguageList.addSheetOrder(listOf("Kannada", "Hindi")).take(4)
         )
     }

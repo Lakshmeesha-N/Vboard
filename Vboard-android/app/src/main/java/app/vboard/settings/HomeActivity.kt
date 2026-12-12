@@ -11,6 +11,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
 import app.vboard.BackendClient
 import app.vboard.BuildConfig
 import app.vboard.R
@@ -274,6 +276,13 @@ class HomeActivity : AppCompatActivity() {
         auth.clear()
         cache.clear()
         uiScope.launch {
+            try {
+                // Forget the last Google account so the next sign-in shows the picker.
+                CredentialManager.create(this@HomeActivity)
+                    .clearCredentialState(ClearCredentialStateRequest())
+            } catch (_: Exception) {
+                // Best effort; local state is already cleared.
+            }
             if (bearer != null) {
                 withContext(Dispatchers.IO) {
                     try {
