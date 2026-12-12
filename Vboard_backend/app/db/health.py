@@ -49,8 +49,11 @@ def alembic_status() -> tuple[Optional[str], Optional[str]]:
         cfg.set_main_option(
             "script_location", str(_BACKEND_DIR / "alembic")
         )
-        head = ScriptDirectory.from_config(cfg).get_current_heads()
-        head = head[0] if head else None
+        script = ScriptDirectory.from_config(cfg)
+        # get_current_heads() is new in Alembic 1.16; fall back for older.
+        get_heads = getattr(script, "get_current_heads", None) or script.get_heads
+        heads = get_heads()
+        head = heads[0] if heads else None
     except Exception:
         head = None
 
