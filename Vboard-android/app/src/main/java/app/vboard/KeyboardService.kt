@@ -3,6 +3,7 @@ package app.vboard
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
 import android.os.Build
@@ -101,6 +102,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             it.setOnSuggestionPick { word -> pickSuggestion(word) }
             controller.start()
             keyboardView = it
+            // A fresh view always starts full; re-apply the persisted mode
+            // (rotation / app switch recreates the window, not the store).
+            syncMinimizedState()
         }
     }
 
@@ -112,7 +116,24 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         keyboardView?.refreshInsets()
         if (!restarting) maybeAutoCapitalize()
         updateSuggestions()
-        if (store().isMinimized() && !minimized) enterMinimize()
+        syncMinimizedState()
+    }
+
+    /**
+     * Landscape must stay a half-screen IME; the default fullscreen extract
+     * UI would take over the whole screen.
+     */
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Rotation rebuilds window metrics while the view may survive: pull
+        // the pill on-screen, re-measure the full-height layer, re-send
+        // insets. When the keyboard is hidden the view is gone; the
+        // onStartInputView restore covers the return.
+        keyboardView?.refreshMinimizedLayout()
+        keyboardView?.refreshRowHeights()
+        keyboardView?.refreshInsets()
     }
 
     /**
@@ -427,6 +448,30 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         minimized = false
         store().setMinimized(false)
         keyboardView?.showFullKeyboard()
+    }
+
+    /**
+     * Forces the service flag and the current view to agree with the
+     * persisted mode. A recreated window always starts full, so without
+     * this the service reports minimized while the view shows full keys —
+     * and onComputeInsets then blanks the touchable region. Skipped
+     * mid-flight; the pill owns no send state.
+     */
+    private fun syncMinimizedState() {
+        if (recording || sending) return
+        val want = store().isMinimized()
+        if (want == (keyboardView?.isMinimized() == true) && want == minimized) return
+        minimized = want
+        if (want) {
+            keyboardView?.showMinimized()
+            smallOrientation = store().getMinimizeOrientation()
+            keyboardView?.setMinimizeOrientation(smallOrientation)
+            val pos = store().getMinimizePosition()
+            if (pos != null) keyboardView?.setMinimizePosition(pos.first, pos.second)
+            else keyboardView?.defaultMinimizePosition()
+        } else {
+            keyboardView?.showFullKeyboard()
+        }
     }
 
     private fun finishRecording(auto: Boolean) {

@@ -1,6 +1,7 @@
 package app.vboard
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.SystemClock
@@ -139,6 +140,14 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         backspaceKey?.stopRepeat()
     }
 
+    /**
+     * Rotation with a surviving view: rebuild rows at the new orientation's
+     * height. Shift/symbols state lives in fields, so layers survive.
+     */
+    fun refreshRowHeights() {
+        rebuildKeys()
+    }
+
     /** Clears every key highlight and drops gap gestures; safe when idle. */
     fun clearKeyPresses() {
         cancelAllGapTargets()
@@ -246,7 +255,19 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     fun setMinimizePosition(x: Int, y: Int) {
         pillX = x
         pillY = y
-        minimizeContainer?.post { applyMinimizePosition() }
+        // A saved portrait position can sit off-screen after rotation; clamp
+        // at apply time, when the new orientation's size is known.
+        minimizeContainer?.post { clampMinimizePosition() }
+    }
+
+    /**
+     * Rotation while minimized: re-measure the full-height layer and pull
+     * the pill back on-screen. No-op in full mode.
+     */
+    fun refreshMinimizedLayout() {
+        if (!minimized) return
+        minimumHeight = resources.displayMetrics.heightPixels
+        minimizeContainer?.post { clampMinimizePosition() }
     }
 
     /** First open: right edge, vertically centered. */
@@ -350,13 +371,16 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     }
 
     private fun buildRows() {
-        addRow(KeyLayouts.NumberRow.map { label -> KeySpec(label, 1f, false) { onLetter(label) } })
+        // Landscape screens are short: shrink the rows so the whole keyboard
+        // fits in about 60% of the screen height instead of covering it.
+        val rowH = keyRowHeightDp()
+        addRow(KeyLayouts.NumberRow.map { label -> KeySpec(label, 1f, false) { onLetter(label) } }, rowH)
         val topLabels = if (symbolsOn) KeyLayouts.SymbolRowTop else KeyLayouts.RowTop
         val midLabels = if (symbolsOn) KeyLayouts.SymbolRowMiddle else KeyLayouts.RowMiddle
         val botLabels = if (symbolsOn) KeyLayouts.SymbolRowBottom else KeyLayouts.RowBottom
         val letterLayer = !symbolsOn
-        addRow(topLabels.map { label -> KeySpec(label, 1f, false, isLetter = letterLayer) { onLetter(label) } })
-        addRow(midLabels.map { label -> KeySpec(label, 1f, false, isLetter = letterLayer) { onLetter(label) } })
+        addRow(topLabels.map { label -> KeySpec(label, 1f, false, isLetter = letterLayer) { onLetter(label) } }, rowH)
+        addRow(midLabels.map { label -> KeySpec(label, 1f, false, isLetter = letterLayer) { onLetter(label) } }, rowH)
 
         val bottomRow = mutableListOf<KeySpec>()
         bottomRow += KeySpec(KeyLayouts.SHIFT_LABEL, 1.5f, true) { onShiftTap() }
@@ -368,7 +392,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
             repeatOnHold = true,
             onRepeat = { listener?.onBackspaceRepeat() == true },
         ) { listener?.onBackspace() }
-        val shiftRow = addRow(bottomRow)
+        val shiftRow = addRow(bottomRow, rowH)
         shiftKey = shiftRow.first()
         backspaceKey = shiftRow.last()
         refreshShift()
@@ -387,7 +411,8 @@ class KeyboardView(context: Context) : LinearLayout(context) {
                 ) { onLetter(" ") },
                 KeySpec(KeyLayouts.KEY_PERIOD, 0.9f, false) { onLetter(".") },
                 KeySpec(KeyLayouts.ENTER_LABEL, 1.6f, true, enterKey = true) { listener?.onEnter() },
-            )
+            ),
+            rowH,
         )
     }
 
@@ -636,8 +661,35 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    /**
+     * Key row height for the current orientation. Portrait keeps the full
+     * 51dp rows; landscape screens are short, so rows shrink to fit five of
+     * them plus the top bar in about 60% of the screen height. Floored so keys
+     * stay tappable on very short screens (may then slightly exceed half).
+     */
+    private fun keyRowHeightDp(): Int {
+        if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+            return KEY_ROW_HEIGHT_DP
+        }
+        val screenDp = resources.displayMetrics.heightPixels / resources.displayMetrics.density
+        return ((screenDp * LANDSCAPE_HEIGHT_FRACTION - LANDSCAPE_RESERVE_DP) / KEY_ROW_COUNT)
+            .toInt()
+            .coerceIn(MIN_LANDSCAPE_ROW_DP, KEY_ROW_HEIGHT_DP)
+    }
+
     companion object {
         private const val KEY_ROW_HEIGHT_DP = 51
+        /** Key rows on screen: number, top, middle, bottom, space. */
+        private const val KEY_ROW_COUNT = 5
+        /** Landscape keyboard target: about 60% of the screen height. */
+        private const val LANDSCAPE_HEIGHT_FRACTION = 0.6f
+        /**
+         * Non-row vertical cost in dp: top bar (~46) + keyboard top padding
+         * (6) + row top/bottom margins (5 rows x 4).
+         */
+        private const val LANDSCAPE_RESERVE_DP = 72
+        /** Shortest usable landscape row; below this keys get hard to tap. */
+        private const val MIN_LANDSCAPE_ROW_DP = 28
         /** Beat between ?123/ABC tap highlight and the layer swap. */
         private const val SYMBOLS_TOGGLE_DELAY_MS = 120L
         /** Gap DOWN older than this with no UP is a lost gesture; healed on next DOWN. */
