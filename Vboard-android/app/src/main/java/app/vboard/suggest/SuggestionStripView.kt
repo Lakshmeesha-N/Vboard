@@ -19,6 +19,13 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     /** Called with the tapped word on ACTION_DOWN. */
     var onPick: ((String) -> Unit)? = null
 
+    /** Called with the full copied text when the clipboard chip is tapped. */
+    var onClipPick: ((String) -> Unit)? = null
+
+    private var clipFull: String? = null
+    private var clipView: LinearLayout? = null
+    private var clipText: TextView? = null
+
     private val slots = ArrayList<TextView>(MAX_SLOTS)
     private val dividers = ArrayList<View>(MAX_SLOTS - 1)
 
@@ -57,6 +64,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
 
     /** Shows up to [MAX_SLOTS] words; empty hides the whole strip. */
     fun setSuggestions(words: List<String>) {
+        hideClipRow()
         val shown = words.take(MAX_SLOTS)
         for (i in slots.indices) {
             val slot = slots[i]
@@ -76,12 +84,96 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     }
 
     fun clear() {
+        hideClipRow()
         for (slot in slots) {
             slot.text = ""
             slot.visibility = GONE
         }
         for (divider in dividers) divider.visibility = GONE
         visibility = GONE
+    }
+
+    /**
+     * Clipboard chip: one-line preview with icon, replacing suggestions.
+     * Tap reports the full text via [onClipPick]; display truncates only.
+     */
+    fun showClipChip(preview: String, full: String) {
+        for (slot in slots) {
+            slot.text = ""
+            slot.visibility = GONE
+        }
+        for (divider in dividers) divider.visibility = GONE
+        clipFull = full
+        ensureClipView().visibility = VISIBLE
+        clipText?.text = preview
+        visibility = VISIBLE
+    }
+
+    fun clearClipChip() {
+        hideClipRow()
+        if (slots.all { it.visibility == GONE }) visibility = GONE
+    }
+
+    private fun hideClipRow() {
+        clipFull = null
+        clipView?.visibility = GONE
+    }
+
+    private fun ensureClipView(): LinearLayout {
+        clipView?.let { return it }
+        val label = TextView(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(0xFFFFFFFF.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, SUGGESTION_TEXT_SP)
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            isFocusable = false
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(CLIP_ICON_GAP_DP)
+            }
+        }
+        clipText = label
+        val row = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isFocusable = false
+            isClickable = true
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+            addView(android.widget.ImageView(context).apply {
+                setImageDrawable(app.vboard.ClipboardIconDrawable(context))
+                scaleType = android.widget.ImageView.ScaleType.CENTER
+                isFocusable = false
+                layoutParams = LayoutParams(dp(CLIP_ICON_DP), dp(CLIP_ICON_DP))
+            })
+            addView(label)
+            armClip(this)
+        }
+        addView(row)
+        clipView = row
+        return row
+    }
+
+    private fun armClip(view: View) {
+        view.setOnTouchListener { touched, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (!touched.isEnabled) return@setOnTouchListener false
+                    val full = clipFull
+                    if (full.isNullOrEmpty()) return@setOnTouchListener false
+                    touched.isPressed = true
+                    touched.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onClipPick?.invoke(full)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    touched.isPressed = false
+                    if (event.actionMasked == MotionEvent.ACTION_UP) touched.performClick()
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -116,5 +208,8 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         private const val DIVIDER_COLOR = 0xFF5A5E66
         private const val DIVIDER_WIDTH_DP = 2
         private const val DIVIDER_HEIGHT_DP = 14
+        /** Clipboard chip icon: same glyph as the tools-row chip. */
+        private const val CLIP_ICON_DP = 20
+        private const val CLIP_ICON_GAP_DP = 6
     }
 }

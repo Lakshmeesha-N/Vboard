@@ -137,10 +137,14 @@ Use this map first, don't search the whole project. After each feature, update t
 Planned blocks (rename if you must, but keep the map true):
 - KeyboardService: the InputMethodService, connects the other blocks
 - KeyboardView / KeyLayouts / KeyButton: keys and layouts (key row height: KEY_ROW_HEIGHT_DP = 51)
-- TopBarView: idle bar (tools toggle + dimmed tools row), recording pill, agent Working row (never the pill)
+- TopBarView: idle bar (tools toggle + tools row + clipboard chip in strip), recording pill, agent Working row (never the pill)
 - VoiceBarsDrawable: white 5-bar voice icon drawable (used by TopBarView)
 - GridIconDrawable: plain 4-rounded-squares grid icon, no glow (tools toggle, used by TopBarView)
-- ClipboardIconDrawable / SmallModeIconDrawable: dimmed tools-row chip icons (used by TopBarView)
+- ClipboardIconDrawable / SmallModeIconDrawable: tools-row chip icons (used by TopBarView)
+- ClipboardStore: in-memory history, newest-first, 20 x 500 chars, dedupe to top, copy time for chip expiry (pure Kotlin, unit tested)
+- ClipboardPreview: card/chip truncation, code-point safe ellipsis (pure Kotlin, unit tested)
+- ClipTracker: one-shot chip used/new logic (pure Kotlin, unit tested)
+- ClipboardGridView: full-area 2-column history grid with back, per-card delete, Clear all (used by KeyboardView)
 - BackArrowDrawable: plain white back arrow, no fill (tools toggle open state, used by TopBarView)
 - MinimizeModeView: small pill (idle mic/keyboard/backspace; compact recording bar with wave/X/check; spinner)
 - BackspaceIconDrawable: backspace key glyph (used by MinimizeModeView)

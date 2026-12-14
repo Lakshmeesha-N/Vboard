@@ -20,6 +20,7 @@ android {
     }
 
     defaultConfig {
+        
         applicationId = "com.vboard.app"
         minSdk = 24
         targetSdk = 37

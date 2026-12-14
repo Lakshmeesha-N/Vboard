@@ -1,6 +1,8 @@
 package app.vboard
 
 import android.Manifest
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -68,6 +70,20 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     /** One-level Undo: full box text saved before an AI insert/rewrite. */
     private var undoText: String? = null
 
+    /** Clipboard history: memory only, survives view recreates, cleared on destroy. */
+    private var clipboardStore = ClipboardStore()
+    private var clipboardManager: ClipboardManager? = null
+    private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+    private var clipChipShown = false
+    /** One-shot chip state; service-owned so it survives hide/show + rotation. */
+    private val chipTracker = ClipTracker()
+
+    /** Recent emoji (persisted); service-owned so they survive view recreates. */
+    private var emojiRecents = EmojiRecents()
+
+    /** Selected emoji tab; 0 is always Recent. */
+    private var emojiTab = 0
+
     /** English word suggestions; loads words_en.txt lazily, survives view recreates. */
     private var suggestController: SuggestionController? = null
 
@@ -85,6 +101,16 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             it.listener = this
             it.topBarListener = this
             it.minimizeListener = this
+            it.onClipboardPick = { text -> onClipboardPick(text) }
+            it.onClipboardDelete = { index -> onClipboardDelete(index) }
+            it.onClipboardClear = { onClipboardClear() }
+            it.onClipboardBack = { onClipboardBack() }
+            it.onEmojiPick = { emoji -> onEmojiPick(emoji) }
+            it.onEmojiTab = { index -> onEmojiTab(index) }
+            it.onEmojiBack = { onEmojiBack() }
+            it.onEmojiBackspace = { onEmojiBackspace() }
+            it.onEmojiSectionVisible = { index -> onEmojiSectionVisible(index) }
+            emojiRecents.setAll(EmojiRecents.parse(store().getEmojiRecent()))
             val controller = suggestController ?: SuggestionController(
                 scope = serviceScope,
                 openWordList = {
@@ -116,6 +142,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         keyboardView?.refreshInsets()
         if (!restarting) maybeAutoCapitalize()
         updateSuggestions()
+        keyboardView?.hideEmojiPanel()
+        startClipboardCapture()
+        maybeShowClipChip()
         syncMinimizedState()
     }
 
@@ -160,6 +189,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         keyboardView?.showLetters()
         stopRecordingSilently()
         cancelSend()
+        stopClipboardCapture()
+        keyboardView?.hideClipboardPanel()
+        keyboardView?.hideEmojiPanel()
+        dismissClipChip()
         clearUndo()
         keyboardView?.showIdleBar()
     }
@@ -167,6 +200,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     override fun onDestroy() {
         stopRecordingSilently()
         cancelSend()
+        stopClipboardCapture()
+        clipboardStore.clear()
         clearPendingWav()
         serviceScope.cancel()
         keyboardView?.listener = null
@@ -195,6 +230,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
 
     override fun onText(text: String) {
         clearUndo()
+        dismissClipChip()
         editor?.commitText(text)
         // Gboard-like: typing space after ". " arms one-shot shift.
         if (text == " ") maybeAutoCapitalize()
@@ -261,6 +297,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             return
         }
         clearPendingWav()
+        dismissClipChip()
         // Stream-first: connect now so mic slices flow live; when the socket
         // never opens the take still records and POSTs at ✓.
         val runner = prepareStream()
@@ -311,6 +348,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             return
         }
         snapshotFull = full
+        dismissClipChip()
         keyboardView?.showAgentWorkingBar()
         sendAgentToBackend(store(), full)
     }
@@ -349,6 +387,242 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             return
         }
         ed.moveCursorToEnd(restore.length)
+    }
+
+    override fun onClipboardClick() {
+        if (recording || sending) return
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (ContextPolicy.isPasswordInputType(inputType)) {
+            toast(MSG_PASSWORD_DISABLED)
+            return
+        }
+        keyboardView?.showClipboardPanel(clipboardStore.snapshot())
+    }
+
+    override fun onClipboardPick(text: String) {
+        if (recording || sending) return
+        val ed = editor ?: return
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (ContextPolicy.isPasswordInputType(inputType)) {
+            toast(MSG_PASSWORD_DISABLED)
+            return
+        }
+        val current = ed.readFullText(inputType, ContextPolicy.CONTEXT_MAX_CHARS)
+        if (!current.reliable) {
+            toast(MSG_SELECTION_UNSURE)
+            return
+        }
+        val prev = current.full
+        clearUndo()
+        ed.commitText(text)
+        keyboardView?.hideClipboardPanel()
+        dismissClipChip()
+        showUndo(prev)
+        updateSuggestions()
+    }
+
+    override fun onClipboardDelete(index: Int) {
+        if (clipboardStore.removeAt(index)) {
+            keyboardView?.updateClipboardPanel(clipboardStore.snapshot())
+        }
+    }
+
+    override fun onClipboardClear() {
+        clipboardStore.clear()
+        keyboardView?.updateClipboardPanel(clipboardStore.snapshot())
+    }
+
+    override fun onClipboardBack() {
+        keyboardView?.hideClipboardPanel()
+    }
+
+    override fun onEmojiClick() {
+        if (recording || sending) return
+        val sections = emojiSections()
+        emojiTab = emojiTab.coerceIn(sections.indices)
+        keyboardView?.showEmojiPanel(sections, emojiTab)
+    }
+
+    /**
+     * Emoji tap: one grapheme committed at the cursor, panel stays open.
+     * Same fire-and-forget shape as letter keys: no undo snapshot, no box
+     * read, so password fields are safe and picked emoji are never logged.
+     */
+    private fun onEmojiPick(emoji: String) {
+        if (recording || sending) return
+        val ed = editor ?: return
+        clearUndo()
+        ed.commitText(emoji)
+        if (emojiRecents.offer(emoji)) {
+            store().setEmojiRecent(emojiRecents.serialize())
+            if (emojiTab == 0) {
+                keyboardView?.updateEmojiPanel(emojiSections(), 0)
+            }
+        }
+        updateSuggestions()
+    }
+
+    private fun onEmojiTab(index: Int) {
+        if (recording || sending) return
+        val sections = emojiSections()
+        if (index !in sections.indices) return
+        emojiTab = index
+        keyboardView?.updateEmojiPanel(sections, index)
+    }
+
+    /** Scroll-driven section change: tracks the tab, view already highlighted. */
+    private fun onEmojiSectionVisible(index: Int) {
+        if (index in emojiTabs().indices) emojiTab = index
+    }
+
+    private fun onEmojiBack() {
+        keyboardView?.hideEmojiPanel()
+    }
+
+    /** Panel backspace: one code point back, panel stays open. */
+    private fun onEmojiBackspace() {
+        if (recording || sending) return
+        keyboardView?.clearOneShotShift()
+        deleteBackwards()
+        updateSuggestions()
+    }
+
+    /** Index 0 is always Recent; the rest mirror EmojiData.categories. */
+    private fun emojiTabs(): List<String> = listOf(EMOJI_TAB_RECENT) + EmojiData.categories
+
+    private fun emojisForTab(index: Int): List<String> {
+        if (index == 0) return emojiRecents.snapshot()
+        return EmojiData.emojisFor(emojiTabs().getOrElse(index) { "" })
+    }
+
+    private fun emojiSections(): List<EmojiGridView.EmojiSection> =
+        emojiTabs().mapIndexed { index, name -> EmojiGridView.EmojiSection(name, emojisForTab(index)) }
+
+    /**
+     * Clipboard capture runs only while the input view is alive. Password
+     * fields are never read. The one-time read picks up copies made while
+     * the keyboard was hidden; the listener then tracks new copies.
+     * Captured text is never logged.
+     */
+    private fun startClipboardCapture() {
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (ContextPolicy.isPasswordInputType(inputType)) {
+            stopClipboardCapture()
+            keyboardView?.hideClipboardPanel()
+            return
+        }
+        try {
+            val manager = clipboardManager
+                ?: (getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
+                    .also { clipboardManager = it }
+            if (manager == null) return
+            if (clipListener == null) {
+                val created = ClipboardManager.OnPrimaryClipChangedListener {
+                    readPrimaryClipOnce()
+                }
+                clipListener = created
+                manager.addPrimaryClipChangedListener(created)
+            }
+        } catch (_: Exception) {
+            // Clipboard must never crash the IME.
+            return
+        }
+        peekPrimaryClipForChip()
+    }
+
+    /**
+     * Strip chip for the newest copy; replaces suggestions until it is
+     * tapped, typed over, or the field changes. Never in password fields,
+     * small mode, or while the grid panel owns the UI.
+     */
+    private fun maybeShowClipChip() {
+        if (recording || sending) return
+        if (minimized) return
+        // One shot per copy: once shown-then-dismissed, only a different
+        // copy event (tracked by ClipTracker) earns the chip again.
+        if (chipTracker.isUsed) return
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (ContextPolicy.isPasswordInputType(inputType)) return
+        if (keyboardView?.isClipboardPanelOpen() == true) return
+        val copiedAt = clipboardStore.newestCopyTimeMs() ?: return
+        if (System.currentTimeMillis() - copiedAt >= CHIP_MAX_AGE_MS) return
+        val newest = clipboardStore.snapshot().firstOrNull() ?: return
+        keyboardView?.showClipChip(ClipboardPreview.chip(newest), newest)
+        clipChipShown = true
+    }
+
+    private fun dismissClipChip() {
+        if (!clipChipShown) return
+        clipChipShown = false
+        // Shown-then-dismissed: this copy never earns the chip again.
+        chipTracker.markUsed()
+        keyboardView?.clearClipChip()
+    }
+
+    private fun stopClipboardCapture() {
+        val manager = clipboardManager
+        val listener = clipListener
+        clipListener = null
+        if (manager == null || listener == null) return
+        try {
+            manager.removePrimaryClipChangedListener(listener)
+        } catch (_: Exception) {
+            // Teardown must never crash the IME.
+        }
+    }
+
+    /** Reads the current primary clip once; skips non-text, blank, and over-long. */
+    private fun readPrimaryClipOnce() {
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (ContextPolicy.isPasswordInputType(inputType)) return
+        val text = try {
+            clipboardManager?.primaryClip
+                ?.getItemAt(0)
+                ?.coerceToText(this)
+                ?.toString()
+        } catch (_: Exception) {
+            null
+        }
+        if (text.isNullOrEmpty()) return
+        if (clipboardStore.offer(text)) {
+            keyboardView?.updateClipboardPanel(clipboardStore.snapshot())
+        }
+        // Re-arm only for a different stored copy; the same old clip can
+        // never reset used-ness, no matter how often it is re-read.
+        val newest = clipboardStore.snapshot().firstOrNull()
+        val newestTime = clipboardStore.newestCopyTimeMs()
+        if (newest != null && newestTime != null &&
+            chipTracker.onCopyObserved(newest, newestTime)
+        ) {
+            maybeShowClipChip()
+        }
+    }
+
+    /**
+     * One-time look at keyboard open: chip only, never history. Only a clip
+     * the listener already stored (known copy time) can earn the chip, and
+     * only if fresh and unused. A clip copied while hidden has no known age:
+     * it stays out of history and earns no chip.
+     */
+    private fun peekPrimaryClipForChip() {
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (ContextPolicy.isPasswordInputType(inputType)) return
+        val text = try {
+            clipboardManager?.primaryClip
+                ?.getItemAt(0)
+                ?.coerceToText(this)
+                ?.toString()
+        } catch (_: Exception) {
+            null
+        }
+        if (text.isNullOrEmpty()) return
+        // Must be the stored newest with a known time; anything else (older
+        // entry, unknown hidden copy) earns nothing and stores nothing.
+        if (text != clipboardStore.snapshot().firstOrNull()) return
+        val copiedAt = clipboardStore.copyTimeMs(text) ?: return
+        if (chipTracker.onCopyObserved(text, copiedAt)) {
+            maybeShowClipChip()
+        }
     }
 
     override fun onMinimizeClick() {
@@ -939,6 +1213,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         if (ContextPolicy.isPasswordInputType(inputType)) return
         val current = ed.readWordBeforeCursor() ?: return
         if (current.isEmpty()) return
+        dismissClipChip()
         val controller = suggestController ?: return
         clearUndo()
         if (ed.replaceTrailingWord(current.length, controller.buildReplacement(current, word))) {
@@ -1047,6 +1322,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         private const val TAG = "VBOARD_NET"
         /** Chars of lookback for auto-caps; a sentence boundary needs far less. */
         private const val AUTOCAPS_LOOKBACK = 16
+        /** A copy older than this never earns the strip chip (panel keeps it). */
+        private const val CHIP_MAX_AGE_MS = 60_000L
+        /** First emoji tab; index 0 of emojiTabs() is always this. */
+        private const val EMOJI_TAB_RECENT = "Recent"
         private const val MSG_NO_CONNECTION = "No connection. Try again."
         private const val MSG_BAD_RECORDING = "Couldn't use that recording. Try again."
         private const val MSG_INSERTED = "Inserted"

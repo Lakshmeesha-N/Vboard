@@ -27,6 +27,11 @@ class TopBarView @JvmOverloads constructor(
         fun onConfirm()
         fun onUndo()
         fun onMinimizeClick()
+        fun onClipboardClick()
+        fun onClipboardPick(text: String)
+        fun onClipboardDelete(index: Int)
+        fun onClipboardClear()
+        fun onClipboardBack()
     }
 
     var listener: Listener? = null
@@ -107,13 +112,19 @@ class TopBarView @JvmOverloads constructor(
             gravity = Gravity.CENTER_VERTICAL
             visibility = GONE
             isFocusable = false
-            // Dimmed until Clipboard / Small mode are built (later steps).
-            alpha = TOOLS_DIM_ALPHA
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         }
         val row = toolsRow
         if (row != null) {
-            row.addView(makeToolChip("Clipboard", ClipboardIconDrawable(context), first = true))
+            row.addView(
+                makeToolChip(
+                    "Clipboard",
+                    ClipboardIconDrawable(context),
+                    first = true,
+                    enabled = true,
+                    onDown = { listener?.onClipboardClick() },
+                )
+            )
             row.addView(
                 makeToolChip(
                     "Minimize",
@@ -127,6 +138,7 @@ class TopBarView @JvmOverloads constructor(
         idleRow.addView(toolsRow)
         strip = SuggestionStripView(context).apply {
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+            onClipPick = { full -> listener?.onClipboardPick(full) }
         }
         idleRow.addView(strip)
         // Fallback filler: the strip is GONE when empty, and without this the
@@ -274,6 +286,11 @@ class TopBarView @JvmOverloads constructor(
         undoButton?.visibility = if (visible) VISIBLE else GONE
     }
 
+    /** Closes the tools row, restoring the plain idle bar. */
+    fun closeTools() {
+        setToolsOpen(false)
+    }
+
     /** Tools row replaces ONLY the suggestion strip; keys are untouched. */
     private fun setToolsOpen(open: Boolean) {
         toolsOpen = open
@@ -302,7 +319,7 @@ class TopBarView @JvmOverloads constructor(
             }
     }
 
-    /** Rounded gray chip with icon + label, button height. Dimmed until built. */
+    /** Rounded gray chip with icon + label, button height. */
     private fun makeToolChip(
         description: String,
         icon: Drawable,
@@ -353,6 +370,18 @@ class TopBarView @JvmOverloads constructor(
     fun showSuggestions(words: List<String>) {
         if (toolsOpen) return
         strip.setSuggestions(words)
+        syncMiddle()
+    }
+
+    /** Clipboard chip replaces the strip; hidden while the tools row is open. */
+    fun showClipChip(preview: String, full: String) {
+        if (toolsOpen) return
+        strip.showClipChip(preview, full)
+        syncMiddle()
+    }
+
+    fun clearClipChip() {
+        strip.clearClipChip()
         syncMiddle()
     }
 
@@ -481,8 +510,6 @@ class TopBarView @JvmOverloads constructor(
         private const val WAVE_WIDTH_WEIGHT = 0.4f
         private const val WAVE_SPACER_WEIGHT = 0.6f
         private const val TIMER_INTERVAL_MS = 500L
-        /** Tools row is dimmed until Clipboard / Small mode are built. */
-        private const val TOOLS_DIM_ALPHA = 0.4f
         private const val TOOLS_TEXT_SP = 15f
         private const val TOOL_ICON_DP = 20
         private const val TOOL_LABEL_GAP_DP = 6

@@ -105,6 +105,16 @@ class SettingsStore(context: Context) {
         }
     }
 
+    /**
+     * Recent emoji as one delimited string (see EmojiRecents); empty when
+     * none. Emoji are not sensitive, so persisting them is fine.
+     */
+    fun getEmojiRecent(): String = prefs.getString(KEY_EMOJI_RECENT, "") ?: ""
+
+    fun setEmojiRecent(raw: String) {
+        prefs.edit { putString(KEY_EMOJI_RECENT, raw) }
+    }
+
     companion object {
         const val PREFS_NAME = "vboard"
         const val PREFS_ID_NAME = "vboard_id"
@@ -117,6 +127,7 @@ class SettingsStore(context: Context) {
         const val KEY_MINIMIZE_X = "minimize_x"
         const val KEY_MINIMIZE_Y = "minimize_y"
         const val KEY_MINIMIZE_ORIENTATION = "minimize_orientation"
+        const val KEY_EMOJI_RECENT = "emoji_recent"
         const val ORIENTATION_VERTICAL = "vertical"
         const val ORIENTATION_HORIZONTAL = "horizontal"
         const val DEFAULT_BACKEND_URL = "https://vboard-fujl.onrender.com"

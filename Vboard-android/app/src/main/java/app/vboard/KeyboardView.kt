@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
@@ -24,6 +25,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         fun onShiftChanged(capsLock: Boolean)
         fun onGlobe()
         fun onSymbolsToggle()
+        fun onEmojiClick()
     }
 
     var listener: Listener? = null
@@ -41,9 +43,23 @@ class KeyboardView(context: Context) : LinearLayout(context) {
             minimizeBar?.listener = value
         }
 
+    var onClipboardPick: ((String) -> Unit)? = null
+    var onClipboardDelete: ((Int) -> Unit)? = null
+    var onClipboardClear: (() -> Unit)? = null
+    var onClipboardBack: (() -> Unit)? = null
+    var onEmojiPick: ((String) -> Unit)? = null
+    var onEmojiTab: ((Int) -> Unit)? = null
+    var onEmojiBack: (() -> Unit)? = null
+    var onEmojiBackspace: (() -> Unit)? = null
+    var onEmojiSectionVisible: ((Int) -> Unit)? = null
+
     private var minimizeContainer: FrameLayout? = null
     private var minimizeBar: MinimizeModeView? = null
     private var minimized = false
+    private var clipboardGrid: ClipboardGridView? = null
+    private var clipboardOpen = false
+    private var emojiGrid: EmojiGridView? = null
+    private var emojiOpen = false
     private var pillX = -1
     private var pillY = -1
     private val keyRows = mutableListOf<LinearLayout>()
@@ -83,6 +99,23 @@ class KeyboardView(context: Context) : LinearLayout(context) {
                 addView(it)
             }
             addView(minimizeContainer)
+        }
+        ClipboardGridView(context).also {
+            it.onPick = { text -> onClipboardPick?.invoke(text) }
+            it.onDelete = { index -> onClipboardDelete?.invoke(index) }
+            it.onClear = { onClipboardClear?.invoke() }
+            it.onBack = { onClipboardBack?.invoke() }
+            clipboardGrid = it
+            addView(it)
+        }
+        EmojiGridView(context).also {
+            it.onPick = { emoji -> onEmojiPick?.invoke(emoji) }
+            it.onTab = { index -> onEmojiTab?.invoke(index) }
+            it.onBack = { onEmojiBack?.invoke() }
+            it.onBackspace = { onEmojiBackspace?.invoke() }
+            it.onSectionVisible = { index -> onEmojiSectionVisible?.invoke(index) }
+            emojiGrid = it
+            addView(it)
         }
         buildRows()
         // Taps landing between rows (or on padding) type the nearest key
@@ -145,6 +178,9 @@ class KeyboardView(context: Context) : LinearLayout(context) {
      * height. Shift/symbols state lives in fields, so layers survive.
      */
     fun refreshRowHeights() {
+        // Rotation resets to keys; the panels are transient full-area faces.
+        clipboardOpen = false
+        emojiOpen = false
         rebuildKeys()
     }
 
@@ -221,6 +257,69 @@ class KeyboardView(context: Context) : LinearLayout(context) {
 
     fun isMinimized(): Boolean = minimized
 
+    /** Clipboard grid replaces the key rows; the top bar stays visible. */
+    fun showClipboardPanel(items: List<String>) {
+        if (minimized) return
+        clearKeyPresses()
+        clipboardOpen = true
+        emojiOpen = false
+        clipboardGrid?.setItems(items)
+        syncMinimizedVisibility()
+    }
+
+    fun hideClipboardPanel() {
+        clipboardOpen = false
+        // Back to the plain keyboard: keys plus the idle bar with the tools
+        // row closed, exactly as before the grid button was tapped.
+        topBar?.closeTools()
+        syncMinimizedVisibility()
+    }
+
+    fun updateClipboardPanel(items: List<String>) {
+        if (!clipboardOpen) return
+        clipboardGrid?.setItems(items)
+    }
+
+    fun isClipboardPanelOpen(): Boolean = clipboardOpen
+
+    /** Emoji grid replaces the key rows; the top bar stays visible. */
+    fun showEmojiPanel(sections: List<EmojiGridView.EmojiSection>, selected: Int) {
+        if (minimized) return
+        clearKeyPresses()
+        clipboardOpen = false
+        emojiOpen = true
+        emojiGrid?.setSections(sections, selected)
+        syncEmojiPanelHeight()
+        syncMinimizedVisibility()
+    }
+
+    fun hideEmojiPanel() {
+        emojiOpen = false
+        // Back to the plain keyboard: keys plus the idle bar with the tools
+        // row closed, exactly as before the emoji key was tapped.
+        topBar?.closeTools()
+        syncMinimizedVisibility()
+    }
+
+    fun updateEmojiPanel(sections: List<EmojiGridView.EmojiSection>, selected: Int) {
+        if (!emojiOpen) return
+        emojiGrid?.setSections(sections, selected)
+    }
+
+    fun isEmojiPanelOpen(): Boolean = emojiOpen
+
+    /**
+     * Caps the panel at half the screen (keyboard size): with all rows gone,
+     * a weighted panel would stretch to the full window height.
+     */
+    private fun syncEmojiPanelHeight() {
+        val grid = emojiGrid ?: return
+        val lp = grid.layoutParams as? LayoutParams ?: return
+        lp.height = (resources.displayMetrics.heightPixels * EMOJI_PANEL_FRACTION).toInt()
+        lp.weight = 0f
+        grid.layoutParams = lp
+    }
+
     fun setMinimizeOrientation(value: MinimizePolicy.Orientation) {
         minimizeBar?.setOrientation(value)
         // The wider face must not hang off-screen; pull it back inside.
@@ -240,9 +339,11 @@ class KeyboardView(context: Context) : LinearLayout(context) {
             setPadding(side, dp(6), side, 0)
             minimumHeight = 0
         }
-        topBar?.visibility = if (minimized) GONE else VISIBLE
+        topBar?.visibility = if (minimized || clipboardOpen || emojiOpen) GONE else VISIBLE
         minimizeContainer?.visibility = if (minimized) VISIBLE else GONE
-        for (row in keyRows) row.visibility = if (minimized) GONE else VISIBLE
+        for (row in keyRows) row.visibility = if (minimized || clipboardOpen || emojiOpen) GONE else VISIBLE
+        clipboardGrid?.visibility = if (clipboardOpen && !minimized) VISIBLE else GONE
+        emojiGrid?.visibility = if (emojiOpen && !minimized) VISIBLE else GONE
         // Coming back to full keys must re-apply the navigation-bar bottom
         // padding at once; nothing else re-sends insets on this path.
         if (!minimized) refreshInsets()
@@ -361,6 +462,14 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         topBar?.setOnSuggestionPick(onPick)
     }
 
+    fun showClipChip(preview: String, full: String) {
+        topBar?.showClipChip(preview, full)
+    }
+
+    fun clearClipChip() {
+        topBar?.clearClipChip()
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         ViewCompat.requestApplyInsets(this)
@@ -404,8 +513,9 @@ class KeyboardView(context: Context) : LinearLayout(context) {
                     1.2f, true,
                 ) { onSymbolsTap() },
                 KeySpec(KeyLayouts.KEY_COMMA, 0.9f, false) { onLetter(",") },
+                KeySpec("", 0.9f, false, icon = EmojiIconDrawable(context)) { listener?.onEmojiClick() },
                 KeySpec(
-                    KeyLayouts.SPACE_LABEL, 5.1f, true, smallText = true,
+                    KeyLayouts.SPACE_LABEL, 4.2f, true, smallText = true,
                     fireOnDown = false,
                     onLongPress = { listener?.onGlobe() },
                 ) { onLetter(" ") },
@@ -504,6 +614,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         val isLetter: Boolean = false,
         val fireOnDown: Boolean = true,
         val repeatOnHold: Boolean = false,
+        val icon: Drawable? = null,
         val onLongPress: (() -> Unit)? = null,
         val onRepeat: (() -> Boolean)? = null,
         val action: () -> Unit,
@@ -518,7 +629,16 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         val buttons = mutableListOf<KeyButton>()
         keys.forEach { spec ->
             val key = KeyButton(context).apply {
-                text = spec.label
+                val icon = spec.icon
+                if (icon != null) {
+                    text = ""
+                    // Foreground + CENTER gravity: a compound drawable would
+                    // stick to the left edge, but the icon must sit centered.
+                    foreground = icon
+                    foregroundGravity = Gravity.CENTER
+                } else {
+                    text = spec.label
+                }
                 setModifier(spec.modifier)
                 gravity = Gravity.CENTER
                 setTextSize(
@@ -567,7 +687,9 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 // In small mode a tap outside the pill falls through to the app.
-                if (minimized) return false
+                // With either panel open, dead-area taps die here so no
+                // key can fire from behind the panel.
+                if (minimized || clipboardOpen || emojiOpen) return false
                 val target = key ?: return true
                 sweepStaleGapTargets()
                 try {
@@ -694,6 +816,8 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         private const val SYMBOLS_TOGGLE_DELAY_MS = 120L
         /** Gap DOWN older than this with no UP is a lost gesture; healed on next DOWN. */
         private const val GAP_STALE_MS = 3000L
+        /** Emoji panel height as a screen fraction: keyboard-sized, never full-screen. */
+        private const val EMOJI_PANEL_FRACTION = 0.5f
         // Letters-only bump for visibility (+2sp over the shared label size).
         // Numbers, symbols (?123 layer), comma/period use KEY_LABEL_SP;
         // modifiers (?123/ABC, Shift, Backspace, Enter) use
