@@ -77,6 +77,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     private var clipChipShown = false
     /** One-shot chip state; service-owned so it survives hide/show + rotation. */
     private val chipTracker = ClipTracker()
+    /** Clipboard text seen at the last hide; the open read compares against it. */
+    private var clipTextAtHide: String? = null
 
     /** Recent emoji (persisted); service-owned so they survive view recreates. */
     private var emojiRecents = EmojiRecents()
@@ -560,6 +562,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     }
 
     private fun stopClipboardCapture() {
+        if (!ContextPolicy.isPasswordInputType(
+                currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL,
+            )
+        ) {
+            clipTextAtHide = readPrimaryClipText()
+        }
         val manager = clipboardManager
         val listener = clipListener
         clipListener = null
@@ -571,18 +579,24 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         }
     }
 
-    /** Reads the current primary clip once; skips non-text, blank, and over-long. */
-    private fun readPrimaryClipOnce() {
-        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
-        if (ContextPolicy.isPasswordInputType(inputType)) return
-        val text = try {
+    /** Current primary-clip text, or null when empty/unreadable. Never logged. */
+    private fun readPrimaryClipText(): String? {
+        return try {
             clipboardManager?.primaryClip
                 ?.getItemAt(0)
                 ?.coerceToText(this)
                 ?.toString()
+                ?.takeIf { it.isNotEmpty() }
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** Reads the current primary clip once; skips non-text, blank, and over-long. */
+    private fun readPrimaryClipOnce() {
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (ContextPolicy.isPasswordInputType(inputType)) return
+        val text = readPrimaryClipText()
         if (text.isNullOrEmpty()) return
         if (clipboardStore.offer(text)) {
             keyboardView?.updateClipboardPanel(clipboardStore.snapshot())
@@ -599,28 +613,37 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     }
 
     /**
-     * One-time look at keyboard open: chip only, never history. Only a clip
-     * the listener already stored (known copy time) can earn the chip, and
-     * only if fresh and unused. A clip copied while hidden has no known age:
-     * it stays out of history and earns no chip.
+     * One-time look at keyboard open. Already-captured clip: chip only, never
+     * re-stamped. Same clip as at hide: ignored entirely. Anything else was
+     * copied while hidden: captured fresh into history with a chip.
      */
     private fun peekPrimaryClipForChip() {
         val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
         if (ContextPolicy.isPasswordInputType(inputType)) return
-        val text = try {
-            clipboardManager?.primaryClip
-                ?.getItemAt(0)
-                ?.coerceToText(this)
-                ?.toString()
-        } catch (_: Exception) {
-            null
-        }
+        val text = readPrimaryClipText()
         if (text.isNullOrEmpty()) return
-        // Must be the stored newest with a known time; anything else (older
-        // entry, unknown hidden copy) earns nothing and stores nothing.
-        if (text != clipboardStore.snapshot().firstOrNull()) return
-        val copiedAt = clipboardStore.copyTimeMs(text) ?: return
-        if (chipTracker.onCopyObserved(text, copiedAt)) {
+        val newest = clipboardStore.snapshot().firstOrNull()
+        val newestTime = clipboardStore.newestCopyTimeMs()
+        if (text == newest && newestTime != null) {
+            // Already captured earlier: chip only if fresh + unused. The
+            // stored timestamp is never refreshed by re-reading.
+            if (chipTracker.onCopyObserved(text, newestTime)) {
+                maybeShowClipChip()
+            }
+            return
+        }
+        if (text == clipTextAtHide) {
+            // Same clip as when the keyboard hid: nothing new was copied.
+            // No history write, no chip, no timestamp refresh.
+            return
+        }
+        // Copied while hidden (or first sight): capture now, fresh.
+        if (clipboardStore.offer(text)) {
+            keyboardView?.updateClipboardPanel(clipboardStore.snapshot())
+        }
+        val t = clipboardStore.newestCopyTimeMs() ?: return
+        val n = clipboardStore.snapshot().firstOrNull() ?: return
+        if (chipTracker.onCopyObserved(n, t)) {
             maybeShowClipChip()
         }
     }
