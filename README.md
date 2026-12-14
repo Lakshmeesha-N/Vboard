@@ -214,4 +214,6 @@ The following items are **planned**:
 
 ## License
 
-License: to be decided
+Vboard is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE) (`PolyForm-Noncommercial-1.0.0`) — permitted for personal and noncommercial use only; commercial use is not permitted without separate written permission from the author.
+
+Required Notice: Copyright 2026 Lakshmeesha-N (https://github.com/Lakshmeesha-N/Vboard)
