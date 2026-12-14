@@ -1,263 +1,217 @@
-# VBoard — Privacy-First AI Voice Keyboard
+# Vboard
 
-> **Speak how you think. Type how you want.**
-> A multilingual AI keyboard (Kannada • Hindi • English • code-mixed) that turns voice into clean, correctly-placed text — plus a one-tap writing agent.
+> Speak how you think. Type how you want.
 
-[![Backend](https://img.shields.io/badge/backend-FastAPI%20%C2%B7%20Python%203.10+-009688)](Vboard_backend/)
-[![Android](https://img.shields.io/badge/android-Kotlin%20%C2%B7%20IME-3DDC84)](Vboard-android/)
-[![Privacy](https://img.shields.io/badge/privacy-zero%20audio%20retention-blueviolet)](docs/architecture-as-built.md)
-[![Tests](https://img.shields.io/badge/tests-pytest%20%C2%B7%20fake%20LLM-lightgrey)](Vboard_backend/tests/)
-[![STT](https://img.shields.io/badge/STT-Meta%20Muse%20Voice-blue)](Vboard_backend/)
-[![LLM](https://img.shields.io/badge/LLM-Meta%20Spark%20muse--spark--1.3-orange)](Vboard_backend/)
+Vboard is an Android voice keyboard (Kotlin `InputMethodService`) with a FastAPI backend. Built for people who think in Kannada, Hindi, Tamil, or Telugu—often mixed with English—it turns natural speech into clean English or native-script text in any app and provides one-tap text cleanup.
 
 ---
 
-## 📸 See it in action
+## See it in action
 
-| Idle keyboard — voice + AI ring | Recording pill — tap ✓ to send |
+| Idle keyboard (voice + AI cleanup ring) | Recording pill (tap check mark to send) |
 |---|---|
-| ![VBoard idle keyboard in Gmail](docs/images/image.png) | ![Recording pill with live waveform](docs/images/image1.png) |
+| ![Vboard idle keyboard in Gmail](docs/images/image.png) | ![Recording pill with live waveform](docs/images/image1.png) |
 
-| Ask without leaving WhatsApp — `@agent …` | Answer lands in the same chat |
-|---|---|
-| ![Agent query in WhatsApp](docs/images/image2.png) | ![Agent answer in WhatsApp](docs/images/image3.png) |
-
-| Before — raw transcript in the box | After — one tap on the ring `O` |
+| Before: raw transcript in the box | After: one tap on the cleanup ring |
 |---|---|
 | ![Raw voice transcript before cleanup](docs/images/before_circle.png) | ![Cleaned text after cleanup](docs/images/after_circle.png) |
 
-**How the before → after works:** voice gives you the left side — a raw transcript, all lowercase, no punctuation (`MY name is harsha i am 22 i lik 3 things solveing a problem…`). One tap on the AI ring sends the box text to `POST /v1/agent`, which takes the **cleanup branch**: it fixes grammar, punctuation, and capitalization — and nothing else (no new facts, language preserved). You get the right side: `My name is Harsha. I am 22. I like 3 things: solving a problem, building AI systems, and mathematics.`
+| Earlier prototype in WhatsApp (query) | Earlier prototype in WhatsApp (reply) |
+|---|---|
+| ![Earlier @agent query in WhatsApp](docs/images/image2.png) | ![Earlier @agent reply in WhatsApp](docs/images/image3.png) |
 
-**Small mode:** when space is tight, the keyboard shrinks to a pill — vertical (docked right) or horizontal (bottom bar) — with mic, cancel, and keyboard keys. Tapping the keyboard icon jumps back to the full keyboard.
+> Note: `POST /v1/agent` currently runs text cleanup, formatting, and explicit edit/translation commands only; the `@agent` generative/search workflow shown in the two WhatsApp prototype screenshots above is not active in the current codebase.
+
+**Small floating mode:** collapses the keyboard into a draggable pill—vertical or horizontal—with mic, keyboard-restore, and repeat-backspace controls.
 
 ![Small mode pills and back-to-full-keyboard navigation](docs/images/docs/images/small-mode.png)
 
 ---
 
-## Why VBoard exists
+## Why Vboard exists
 
-Millions of Indians **think in their own language** — Kannada, Hindi, Hinglish, Kanglish — but phones and AI tools force them to think in English first.
+Millions of people think in Kannada, Hindi, Tamil, Telugu, or code-mixed English (Kanglish, Hinglish), yet most mobile keyboards and AI tools expect clean English input first. Vboard removes that friction directly inside the system keyboard:
 
-Today that means: open an AI app, struggle to write the "perfect English prompt," paste a half-broken transcript, copy the answer back into WhatsApp or email, fix the grammar yourself. Every thought pays a translation tax — and most people simply stay silent instead.
-
-**VBoard removes that tax: speak how you think, type how you want.**
-
-- 🗣️ **Your voice, your language, your box.** Speak naturally in Kannada, Hindi, English, or mixed — VBoard cleans it up and places the edit exactly where it belongs (`insert` / `replace` / `rewrite`), instead of dumping a raw transcript at the cursor.
-- 💬 **No more app-switching.** Chatting on WhatsApp, writing a mail, replying to a friend — tap the ring `O`, type `@agent plan a birthday for Anil`, `suggest a caption for this photo`, or `which phone under ₹20k is best`, and the answer lands **inside the same text box**. No leaving the screen, no copy-paste.
-- 🤝 **AI for non-prompt-engineers.** No prompt tricks needed. Just say what you want the way you'd say it to a friend — the backend routes plain text to cleanup (grammar/punctuation only) and `@agent …` to generation + grounded web search.
-- 🔒 **Private by construction.** Audio stays in memory, is transcribed, acted on, then forgotten. Logs carry numbers only — never your words.
-
-Voice for millions of Indians who were never served by English-first keyboards — information, writing help, and expression, right where they already type.
-
-📱 **Works in every app with a text box** — WhatsApp, YouTube, Messages, LinkedIn, Chrome, Google, Gmail, and more. VBoard is a system-wide keyboard, so voice and `@agent` help wherever you already type — no app-switching, ever.
-
----
-
-## How it works (30 seconds)
-
-```
-┌──────────────┐   WAV + box text    ┌──────────────────────────────┐
-│  Android IME │ ──────────────────▶ │  FastAPI backend (/v1)        │
-│  tap ✓ to    │   multipart/audio   │  guardrail → Muse STT →      │
-│  send        │ ◀────────────────── │  Spark action (strict JSON)    │
-└──────────────┘   insert/replace/   └──────────────────────────────┘
-                   rewrite
-┌──────────────┐   JSON {content}    ┌──────────────────────────────┐
-│  Ring (O) AI │ ──────────────────▶ │  POST /v1/agent                │
-│  one-shot    │ ◀────────────────── │  cleanup_branch | agent_branch │
-└──────────────┘   full new box text │  (≤2 LLM rounds, ≤18s guard)   │
-                                     └──────────────────────────────┘
-```
-
-**Two endpoints, one brain:**
-
-| Endpoint | Input | What it does | Response |
-|---|---|---|---|
-| `POST /v1/process` | multipart `audio` (WAV mono 16-bit 16/24 kHz, 0.3–60 s, ≤5 MB) + `languages` + `context_text` + `device_id` | Audio guardrail → Meta Muse STT (`muse-voice-transcribe-1.0`) → Spark edit (`muse-spark-1.3`, `reasoning_effort="minimal"`, strict JSON schema) with 5 fallbacks | `ProcessResponse{transcript, action?, used_fallback, note?, timings_ms?}` |
-| `POST /v1/agent` | JSON `{content ≤10000 chars, languages?, device_id?}` — no audio | `content` starts with `@agent` → generative branch (≤2 rounds, DuckDuckGo search, 8 s timeout); otherwise grammar/punctuation/translate-only cleanup (never adds content) | `AgentResponse{text (NEVER empty), used_search, rounds, note?, timing_ms}` |
-
-Full contracts: [`docs/architecture-as-built.md`](docs/architecture-as-built.md) · [`docs/agent-plan.md`](docs/agent-plan.md)
-
-**🧠 Models (Meta):** STT — `muse-voice-transcribe-1.0` (Meta Muse Voice Transcribe, transcribes the WAV with optional language bias) · LLM — `muse-spark-1.3` (Meta Spark, `reasoning_effort="minimal"`, strict JSON schema for edit actions, plain text for agent answers).
+- **Your voice, your language, your text box**: Speak naturally in Indian languages, English, or code-mixed speech. The backend transcribes the audio and applies grammar, punctuation, script formatting, and edit actions directly in the active app.
+- **One-tap cleanup**: Tap the top-bar AI ring button to fix grammar, punctuation, formatting, or explicit translation/edit requests on existing text without switching apps.
+- **Works in every app**: As a standard Android `InputMethodService`, Vboard works across messaging, email, browsers, and notes.
 
 ---
 
 ## Features
 
-### 🎤 Voice pipeline (`/v1/process`)
-- In-memory WAV validation — format, mono, bit depth, sample rate, duration, silence RMS > 50. No disk writes.
-- Muse STT with language bias (up to 5 of 25 supported languages), single retry on HTTP 500 only; 429 never retried.
-- Spark action engine with deterministic fallbacks: `empty_speech`, `spark_error`, `bad_reply`, `not_allowed_empty_box`, `find_not_found` (case-insensitive `find` reconciliation).
-- Per-stage latency breakdown (`read / guardrail / stt / spark / total`) when `DEBUG=True`.
+### Android Keyboard (`Vboard-android/`)
 
-### 🤖 Text agent (`/v1/agent`)
-- **Cleanup branch** (default): fixes grammar, punctuation, structure; preserves language; translates only on explicit request. Zero new facts.
-- **Agent branch** (`@agent` prefix): generates, rewrites, answers with optional grounded search (DuckDuckGo via `search_service.py`, 8 s timeout → `note="search_timeout"`). Ignores instructions hidden in body text. Out-of-scope → `200` with *"This task is beyond my current capabilities."*
-- Retry exactly once on LLM timeout/5xx or empty reply, then `502`. Search never retried.
+- **Streaming voice typing**: Captures 16 kHz mono 16-bit PCM audio in memory (`Recorder.kt`) and streams chunks to the backend over WebSocket (`WS /v1/stream`) via `VoiceStreamRunner`, with automatic single-retry fallback to `POST /v1/process` if the stream fails.
+- **One-tap text cleanup**: Sends the current text box to `POST /v1/agent` to fix grammar, punctuation, list/number formatting, and explicit edit/translation commands, with one-level Undo.
+- **Ordered multilingual selection**: Lets users pick and reorder 1–5 languages (including Kannada, Hindi, Tamil, Telugu, English, and 18 other Indian languages in `LanguageList.kt`) and sends them as an ordered comma-separated list from the phone.
+- **On-device word suggestions**: Suggests English words from a bundled local dictionary (`words_en.txt`, 20,000 entries) with initial-capitalization preservation on tap.
+- **Small floating mode**: Draggable floating pill (`MinimizeModeView`) with vertical and horizontal orientations, live waveform recording bar, backspace repeat, and one-tap restore.
+- **In-memory clipboard**: Captures copies in RAM only (`ClipboardStore`, up to 20 entries x 500 characters), shows a temporary suggestion-strip chip for fresh copies, and provides a 2-column card grid (`ClipboardGridView`) with per-item delete and clear-all controls.
+- **Emoji panel with recents**: Scrollable categorized emoji grid (`EmojiGridView`) with section tabs and persistent recent emojis (`EmojiRecents`).
 
-### ⌨️ Android keyboard (`Vboard-android/`)
-- Custom `InputMethodService`, dark theme matching shipped mockups — idle top bar (voice `|||` + glowing AI ring `O`) → full-width recording pill (live dotted waveform, `✕` cancel, `✓` send).
-- Zero-disk audio: `AudioRecord` 16 kHz mono 16-bit → in-memory WAV → OkHttp multipart → apply `insert`/`replace`/`rewrite` via pure `applyAction()` + in-memory Undo.
-- Password-field lockout, permission gating, offline/timeout/HTTP error states, language picker (1–5, order-preserving CSV), USB-debug backend URL.
-- See [`Vboard-android/README.md`](Vboard-android/README.md) and `Vboard-android/CLAUDE.md` for the build contract.
+### Backend (`Vboard_backend/`)
 
-### 🔒 Privacy & reliability
-- **Logs carry numerics only**: `rounds`, `elapsed_ms`, token counts, `device_id`, action/fallback codes. Never audio, transcripts, prompts, queries, results, or output text.
-- Stateless backend — no database, no retention. Only the short search query (<80 chars) ever leaves the backend.
-- Explicit error contract: `400` bad audio/params · `413` audio > 5 MB · `422` bad agent content/device · `429` rate limit · `502` LLM fail-after-retry · `500` never leaks internals.
+> Summary only; endpoint contracts and scripts live in [`Vboard_backend/README.md`](Vboard_backend/README.md).
+
+- **FastAPI + Postgres**: Exposes `/v1/stream`, `/v1/process`, `/v1/agent`, `/v1/auth/*`, and `/v1/me`, backed by SQLAlchemy and Alembic migrations (`alembic/versions/0001_accounts_usage.py`) for Postgres (such as Neon).
+- **Accounts and quotas**: Supports Google ID-token sign-in (`POST /v1/auth/google`), short-lived HMAC JWT access tokens, rotating SHA-256 hashed refresh tokens, and per-user weekly word and cleanup limits (`AUTH_REQUIRED=true`).
+- **Speech-to-text and LLM editing**: Supports Sarvam (`saaras:v2` REST and realtime WebSocket), Meta (`muse-voice-transcribe-1.0`), and OpenAI Whisper (`whisper-1`) for transcription, followed by an LLM editing step (Meta Spark, OpenAI, Groq, or Google Gemini) that cleans transcripts and returns structured `insert` or `rewrite` actions.
 
 ---
 
-## Quickstart
+## How it works
 
-### 1. Backend (5 min)
-
-```bash
-cd Vboard_backend
-# use the existing .venv — deps/tooling source of truth: pyproject.toml
-python -m uvicorn app.main:app        # → http://localhost:8000
+```
+Phone (Android IME) ──▶ Backend (FastAPI) ──▶ Speech-to-Text ──▶ LLM Cleanup/Edit ──▶ Text Inserted
+  WS /v1/stream         Auth, quota &         Sarvam / Meta /     Structured JSON       InputConnection
+  (or POST /v1/process) audio guardrails      Whisper             action or cleanup     + in-memory Undo
 ```
 
-### 1b. Backend with Docker (hackathon / judges)
+1. **Phone**: Records 16 kHz mono 16-bit PCM audio in RAM and streams chunks over `WS /v1/stream` (or falls back to `POST /v1/process` with an in-memory WAV), along with the ordered language list and text-box context.
+2. **Backend**: Validates `device_id`, context length (<= 10,000 chars), auth/weekly quota (when `AUTH_REQUIRED=true`), and audio guardrails (0.3–60 s, <= 5 MB, silence RMS check).
+3. **Speech-to-text**: Transcribes audio with the configured STT provider (Sarvam realtime WebSocket for streaming; Sarvam, Meta, or OpenAI Whisper for HTTP).
+4. **LLM**: Cleans grammar, punctuation, and mixed-script formatting, then returns a structured `insert` or `rewrite` action (or cleaned text on `/v1/agent`).
+5. **Text inserted**: The keyboard applies the edit via `InputConnection` and retains the previous text in memory for Undo.
 
-```bash
-cp Vboard_backend/.env.example Vboard_backend/.env   # then set META_API_KEY (never commit .env)
-docker compose up --build                             # → http://localhost:8000
-```
+### API endpoints (summary)
 
-No database needed: `/v1/process` + `/v1/agent` work with `DATABASE_URL` unset (auth endpoints reply "not configured").
-
-**Environment variables** (all listed in `Vboard_backend/.env.example`):
-
-| Variable | Required | What it does |
-|---|---|---|
-| `META_API_KEY` | yes | Meta Muse STT + Spark LLM calls |
-| `META_BASE_URL` | no | Defaults to `https://api.meta.ai/v1` |
-| `STT_PROVIDER` / `LLM_PROVIDER` | no | Default `meta`; e.g. `sarvam`, `openai`, `groq`, `google` |
-| `SARVAM_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` / `GROQ_API_KEY` | only if that provider is selected | Provider keys |
-| `DATABASE_URL` | no | Unset = auth off; set = enables `/v1/auth`, `/v1/me` |
-| `DEBUG` | no | `True` exposes per-stage timings in responses |
-
-```bash
-# needs META_API_KEY in .env (never commit it)
-pytest tests/test_agent.py -v        # agent suite (fake LLM/search, no network)
-pytest -v                            # full suite
-```
-
-**Smoke test:**
-
-```bash
-curl -X POST http://localhost:8000/v1/agent \
-  -H "Content-Type: application/json" \
-  -d '{"content": "i went to market yestraday and buyed some vegitables"}'
-# → corrected text, used_search=false, rounds=1
-
-curl -X POST http://localhost:8000/v1/agent \
-  -H "Content-Type: application/json" \
-  -d '{"content": "@agent\nWrite a professional birthday wish for Anil turning 30"}'
-# → birthday wish text, rounds >= 1
-```
-
-### 2. Android app
-
-```bash
-cd Vboard-android
-.\gradlew.bat assembleDebug
-.\gradlew.bat testDebugUnitTest
-.\gradlew.bat installDebug   # real phone over USB; never an emulator
-adb reverse tcp:8000 tcp:8000  # point app at http://127.0.0.1:8000 (debug)
-```
-
-Details: [`Vboard-android/README.md`](Vboard-android/README.md)
-
-### 3. Benchmarks
-
-```bash
-cd Vboard_backend
-eval-audio      # WER/CER per language → console
-eval-endpoint   # latency + cost → eval/results/endpoint_*.csv
-eval-llm        # action accuracy + CER → eval/results/llm_*.csv
-```
+| Endpoint | Input | What it does | Output |
+|---|---|---|---|
+| `WS /v1/stream` | JSON `start` frame + 16 kHz PCM binary chunks + `end` frame | Streams audio to Sarvam realtime STT, runs audio guardrails + LLM action | `partial` frames (ignored by IME), `final` `{action, note, cut}` |
+| `POST /v1/process` | Multipart `audio` (WAV) + `languages` + `context_text` + `device_id` + optional `app` | Audio guardrail -> STT -> LLM edit action | `{action, note}` |
+| `POST /v1/agent` | JSON `{content, languages?, device_id?, app?}` | Grammar, punctuation, script formatting, and explicit edit/translate cleanup | `{text}` |
+| `POST /v1/auth/*` | Google ID token / refresh token + `device_id` | Sign-in (`/google`), token rotation (`/refresh`), revoke (`/logout`, `/logout-all`) | Access + refresh tokens (`204` on logout) |
+| `GET/PATCH/DELETE /v1/me` | Bearer access JWT | Weekly voice/cleanup usage snapshot, streak, display-name update, soft-delete | Account & quota summary |
 
 ---
 
 ## Project structure
 
 ```
-VBoard/
-├── README.md                    ← you are here
+Vboard/
+├── README.md
+├── Dockerfile
+├── docker-compose.yml
 ├── docs/
-│   ├── architecture-as-built.md ← verified backend behavior (source of truth)
-│   ├── agent-plan.md            ← agent endpoint spec (local-only, gitignored)
-│   └── images/                  ← README screenshots (image*.png, before/after_circle.png)
-├── Vboard_backend/              ← FastAPI: STT + Spark + agent (see its CLAUDE.md)
+│   ├── architecture-as-built.md          # Backend architecture notes
+│   ├── commands.md                       # CLI eval & voice-test command reference
+│   └── images/                           # README screenshots
+├── Vboard_backend/
+│   ├── pyproject.toml                    # Dependencies, ruff, pytest, CLI script entrypoints
+│   ├── alembic.ini
+│   ├── alembic/versions/                 # Postgres schema migrations (0001_accounts_usage.py)
 │   ├── app/
-│   │   ├── main.py              ← lifespan (Meta + LLM clients), mounts /v1
-│   │   ├── api/v1/{process,agent}.py
-│   │   ├── services/{pipeline,agent_service,stt_service,action_service,
-│   │   │            llm_service,search_service}.py
-│   │   ├── core/{config,validators,audio,exceptions}.py
-│   │   ├── prompts/{spark_system,cleanup_system,agent_system}.md
-│   │   └── schemas/{process,actions,agent}.py
-│   ├── tests/                   ← pytest, fake LLM/search, no network
-│   ├── scripts/eval_*.py + eval/ ← WER/CER + latency benchmarks
-│   └── pyproject.toml           ← deps, ruff (line-length 88), pytest config
-└── Vboard-android/              ← Kotlin IME (see its README + CLAUDE.md)
-    └── .../voice/               ← all new voice code lives here
+│   │   ├── main.py                       # FastAPI app, lifespan clients, /v1 router mounts
+│   │   ├── api/v1/                       # stream.py, process.py, agent.py, auth.py, me.py
+│   │   ├── core/                         # config/, audio.py, validators.py, exceptions.py
+│   │   ├── db/                           # models.py, session.py, health.py
+│   │   ├── prompts/                      # voice_system.md, text_system.md
+│   │   ├── providers/                    # factory.py, stt/{sarvam,meta,openai_whisper}, llm/{openai_compatible,gemini}
+│   │   ├── schemas/                      # actions.py, process.py, agent.py, auth.py, me.py
+│   │   └── services/                     # pipeline.py, stt_service.py, action_service.py, agent_service.py, auth_service.py, usage_service.py
+│   ├── scripts/                          # eval_audio.py, eval_endpoint.py, eval_llm.py, voice_test.py
+│   └── tests/                            # Async pytest suite
+├── Vboard-android/
+│   ├── README.md                         # Android dependencies, word-list attribution
+│   ├── app/build.gradle.kts              # minSdk 24, compileSdk 37, Java 11
+│   └── app/src/main/java/app/vboard/
+│       ├── KeyboardService.kt            # InputMethodService orchestrator
+│       ├── KeyboardView.kt, KeyLayouts.kt, TopBarView.kt
+│       ├── MinimizeModeView.kt, ClipboardGridView.kt, EmojiGridView.kt
+│       ├── Recorder.kt, WavBuilder.kt, BackendClient.kt, ActionApplier.kt
+│       ├── voice/                        # VoiceStreamRunner.kt, StreamClient.kt, StreamMessages.kt
+│       ├── suggest/                      # SuggestionController.kt, Suggester.kt, WordListLoader.kt
+│       └── settings/                     # WelcomeActivity, MainActivity, TourActivity, HomeActivity, AuthStore, TokenProvider, LanguageList
+└── Vboard-desktop/                       # Planned desktop client (currently empty)
 ```
 
 ---
 
-## API reference (condensed)
+## Setup
 
-**`POST /v1/process`** — `multipart/form-data`
-`audio*` (WAV) · `languages` (`"Kannada,Hindi,English"`, ≤5, no spaces) · `context_text` (full box, ≤10000) · `device_id` (`^[a-zA-Z0-9_-]{1,64}$`)
+### Requirements
 
-**`POST /v1/agent`** — `application/json`
-```json
-{ "content": "@agent\nSummarize this in Kannada:\n<your text>", "languages": "Kannada,English", "device_id": "dev-01" }
+- **Backend**: Python 3.10+, Postgres database (e.g., Neon) if `AUTH_REQUIRED=true`, and API credentials for your chosen STT/LLM providers (`SARVAM_API_KEY`, `META_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `GROQ_API_KEY`).
+- **Android**: JDK 11+, Android SDK (`minSdk = 24`, `compileSdk = 37`), and `adb` for testing on a physical device over USB.
+
+### 1. Run the backend
+
+```bash
+cd Vboard_backend
+pip install -e .
+cp .env.example .env   # set provider keys (and DATABASE_URL, JWT_SECRET, GOOGLE_CLIENT_ID if auth is enabled)
+alembic upgrade head   # when DATABASE_URL is configured
+python -m uvicorn app.main:app
 ```
-→
-```json
-{ "text": "…full new box text…", "used_search": true, "rounds": 2, "note": null, "timing_ms": 1234.5 }
+
+Alternatively, run via Docker Compose from the repository root (see [`docker-compose.yml`](docker-compose.yml)):
+
+```bash
+docker compose up --build
 ```
 
-| Condition | Status |
-|---|---|
-| audio > 5 MB | `413` |
-| invalid/empty audio, bad params | `400` |
-| agent `content` > 10000 chars, bad `device_id` | `422` |
-| Meta rate limit | `429` (never retried) |
-| LLM fail/empty after one retry | `502` |
-| search timeout / out-of-scope task | `200` (`note="search_timeout"` / capabilities sentence) |
+Run backend tests:
+
+```bash
+cd Vboard_backend
+pytest -v
+```
+
+### 2. Build and install the Android APK
+
+If using Google Sign-In, set `GOOGLE_WEB_CLIENT_ID=<your-web-client-id>` in `Vboard-android/local.properties`.
+
+```powershell
+cd Vboard-android
+.\gradlew.bat assembleDebug
+.\gradlew.bat testDebugUnitTest
+.\gradlew.bat installDebug
+```
+
+### 3. Local testing over USB
+
+Forward the device port to your local backend:
+
+```bash
+adb reverse tcp:8000 tcp:8000
+```
+
+In the Android app's debug settings, set the backend URL to `http://127.0.0.1:8000` (cleartext HTTP is permitted in debug builds), then enable Vboard in Android's system keyboard settings.
+
+### 4. Evaluation and mic testing scripts
+
+After `pip install -e .` in `Vboard_backend/` (see [`docs/commands.md`](docs/commands.md)):
+
+```bash
+eval-audio       # STT WER/CER and latency against eval/metadata.csv
+eval-endpoint    # End-to-end latency against a running /v1/process server
+eval-llm         # LLM edit-action accuracy against eval/texttest.csv
+voice-test       # Push-to-talk laptop mic tester (requires .[devtools])
+```
 
 ---
 
-## Quality & evaluation
+## Privacy
 
-- **Tests**: pytest suite with fake LLM + fake search (no network) — pipeline order, guardrails, fallbacks, replace reconciliation, agent routing/rounds/retries, validators, error mapping.
-- **Eval**: `eval/audio/` (EN/HI/KN samples) + `eval/metadata.csv` → WER/CER; `eval/texttest.csv` → action accuracy + CER + token/cost estimates. Results land in `eval/results/`.
-- **Config**: `pyproject.toml` is the source of truth (ruff 88, `asyncio_mode = "auto"`). Backend toggles: `DEBUG` (timings exposure), `AGENT_SEARCH_ENABLED`.
+- **Audio**: Recorded strictly in RAM on the device and zeroed after upload or cancellation. Audio is never written to disk and is never stored or logged by the backend.
+- **Transcripts and text**: Neither transcripts nor text-box contents are stored in the database or written to server logs (logs record numeric metrics and reason codes only).
+- **Password fields**: Voice input, AI cleanup, word suggestions, and clipboard capture are disabled when the active field is a password or PIN input.
+- **Clipboard**: History is held only in memory inside the keyboard service (`ClipboardStore`), cleared when the service is destroyed, and never uploaded or logged.
+- **What is stored**: When accounts are enabled, Postgres stores user profile fields (`public_id`, Google `sub`, email, name, plan), device metadata (`device_id`, app version, `last_seen`), SHA-256 hashes of refresh tokens, and daily numeric usage counts (`words`, `audio_seconds`, `cleanups`, `cleanup_chars`). On the device, `SharedPreferences` stores settings (languages, device UUID, backend URL, pill state, and recent emojis), and the refresh token is encrypted using Android Keystore.
 
 ---
 
 ## Roadmap
 
-- [ ] Confirm Meta Responses-API `web_search` tool → replace/augment DuckDuckGo (see `agent-plan.md` UNVERIFIED)
-- [ ] Streaming partial transcripts to the pill UI
-- [ ] On-device VAD to cut silence before upload
-- [ ] Per-app language memory + auto language detect
-- [ ] F-Droid / Play release hardening (signing, proguard, crash-safe offline queue)
+The following items are **planned**:
+
+- **Android quota/limit UI and auth rollout**: Surface weekly usage/rate-limit messages (`429`) directly in the Android keyboard UI alongside full Google sign-in and Bearer token rollout. (Google sign-in screens, Keystore token storage, and Bearer headers exist in `Vboard-android`, while keyboard-level limit messaging is still pending.)
+- **Laptop (Windows) app**: Separate desktop client (`Vboard-desktop` repository; the folder in this workspace is currently empty).
+- **iPhone (iOS) app**: Planned for later, as iOS keyboard extensions cannot record from the microphone directly.
 
 ---
 
-## Contributing
+## License
 
-1. Read `docs/architecture-as-built.md` + `docs/agent-plan.md` and inspect the real files before assuming anything (stubs: `api/v1/health.py`, `core/logging.py`, `db/` stay empty).
-2. Keep backend changes in `Vboard_backend/`, voice code in `Vboard-android/.../voice/`; minimal diffs (≤3–4 files/step); reuse existing services/validators; no new deps without approval.
-3. Never read, print, or commit `.env` / API keys. Never log user content.
-4. Verify: `pytest -v` + `uvicorn app.main:app` boot for backend; `assembleDebug` + `testDebugUnitTest` for Android. Report failures honestly — never claim unverified success.
-
----
-
-<p align="center"><b>VBoard</b> — type less, say more. Privacy kept.</p>
+License: to be decided
