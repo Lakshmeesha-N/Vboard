@@ -19,3 +19,14 @@ C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\obj\Debug\net8.0-
 C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\obj\Debug\net8.0-windows\ref\VboardDesktop.dll
 C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\obj\Debug\net8.0-windows\ui\HotkeyPopup.baml
 C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\obj\Debug\net8.0-windows\ui\HotkeyPopup.g.cs
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\bin\Debug\net8.0-windows\NAudio.dll
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\bin\Debug\net8.0-windows\NAudio.Asio.dll
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\bin\Debug\net8.0-windows\NAudio.Core.dll
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\bin\Debug\net8.0-windows\NAudio.Midi.dll
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\bin\Debug\net8.0-windows\NAudio.Wasapi.dll
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\bin\Debug\net8.0-windows\NAudio.WinForms.dll
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\bin\Debug\net8.0-windows\NAudio.WinMM.dll
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\obj\Debug\net8.0-windows\VboardDesktop.csproj.AssemblyReference.cache
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\obj\Debug\net8.0-windows\VboardDe.03B1D823.Up2Date
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\obj\Debug\net8.0-windows\ui\BubbleWindow.baml
+C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\obj\Debug\net8.0-windows\ui\BubbleWindow.g.cs

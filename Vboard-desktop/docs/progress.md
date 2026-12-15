@@ -37,3 +37,59 @@
 ## 2026-12-14 - pill smaller, bottom-center above taskbar
 - Smaller text and padding; sits bottom-middle above search bar, not center.
 - Test: press Ctrl+Alt+J, small pill appears just above taskbar middle.
+
+## 2026-12-14 - dots pill for recording look
+- Pill shows moving dots while on, hides on second press. No tick/X yet.
+- Test: Ctrl+Alt+J starts dots that stay; press again shows stopped.
+
+## 2026-12-14 - pill fixed black-white wave
+- Fixed 340x60 pill, black with white edge; dots wave ●/○, size never changes.
+- Test: Ctrl+Alt+J shows wave bottom-center; second press shows stopped.
+
+## 2026-12-14 - short pill with bar wave like image1
+- Fixed 260x48 black pill, white bars roll in a wave. No tick/X yet.
+- Test: Ctrl+Alt+J shows bars bottom-center; second press shows stopped.
+
+## 2026-12-14 - half-size pill, calm dots plus speech spikes
+- Pill now 130x24. Bars rest low like image.png, swell tall like image1 in cycles.
+- Test: Ctrl+Alt+J shows small pill; watch it breathe calm then spike.
+
+## 2026-12-14 - pill 122x22, frozen flat bars
+- No fake motion. Recording shows flat low bars; real voice will move them next.
+
+## 2026-12-14 - M1-3 real mic wired
+- Files: core/Recorder.cs new (NAudio 16kHz mono); App wires start/stop; bars follow voice.
+- Test: press Ctrl+Alt+J, speak, bars jump; stop shows kept seconds or too short.
+- Gaps: sound stays in memory only; nothing sent anywhere yet.
+
+## 2026-12-14 - mic switched to Windows direct (no NuGet on machine)
+- NAudio dropped; WinMM waveIn recorder, same 16kHz mono shape. Zero downloads.
+- Test: Ctrl+Alt+J, speak, bars jump; stop shows kept seconds.
+
+## 2026-12-14 - NAudio back (nuget.org source added by hand)
+- Recorder uses NAudio again. Quit the old app first or build locks.
+- Test: build, run, Ctrl+Alt+J, speak, bars jump with voice.
+
+## 2026-12-14 - M1-4 send plus type finished
+- Files: api/BackendClient.cs new; core/Injector.cs new; App sends WAV, types reply.
+- Backend http://127.0.0.1:8000 must run with AUTH_REQUIRED=false.
+- Test: cursor in Notepad, Ctrl+Alt+J, speak, words appear. Clipboard kept.
+- Gaps: no login yet; replace/find needs box text (M4).
+
+## 2026-12-14 - pill 85x25, silent send
+- No second pill after stop; errors only. Pill smaller, a bit taller.
+
+## 2026-12-14 - one-tap retry, no loops
+- Send fail shows Retry pill that stays; click resends once; fail again shows Failed.
+- Other notes (too short, limit, too long) stay one-shot.
+
+## 2026-12-14 - live stream plus HTTP backup
+- Files: api/StreamClient.cs new; Recorder gives live pieces; App streams, falls back.
+- Contract note: openapi.json has no stream path; shape from backend stream.py.
+- Test: backend on, cursor in Notepad, talk 3s, stop, words appear either road.
+
+## 2026-12-14 - taller wave bars (max 18)
+
+## 2026-12-14 - first-run tip once
+- Files: core/FirstRunTip.cs new; App shows tip first launch only.
+- Test: delete %AppData%/Vboard/tip_seen, run, tip shows; run again, "Vboard running".
