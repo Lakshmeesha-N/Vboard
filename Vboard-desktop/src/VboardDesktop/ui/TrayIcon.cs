@@ -11,8 +11,7 @@ internal sealed class TrayIcon : IDisposable
     private bool _disposed;
 
     public event Action? SettingsClicked;
-    public event Action? SignOutClicked;
-    public event Action? TestClicked;
+    public event Action? AccountClicked;
     public event Action? QuitClicked;
 
     public TrayIcon()
@@ -26,8 +25,7 @@ internal sealed class TrayIcon : IDisposable
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Settings", null, (_, _) => SettingsClicked?.Invoke());
-        menu.Items.Add("Sign out", null, (_, _) => SignOutClicked?.Invoke());
-        menu.Items.Add("Test popup", null, (_, _) => TestClicked?.Invoke());
+        menu.Items.Add("Account", null, (_, _) => AccountClicked?.Invoke());
         menu.Items.Add("Quit", null, (_, _) => QuitClicked?.Invoke());
         _icon.ContextMenuStrip = menu;
     }

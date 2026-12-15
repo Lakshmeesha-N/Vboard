@@ -10,11 +10,11 @@ none
 false
 TRACE;DEBUG;NET;NET8_0;NETCOREAPP
 C:\Users\laksh\Desktop\Vboard\Vboard-desktop\src\VboardDesktop\App.xaml
-2-509936858
+61611814236
 
-131005248764
+28-1100865894
 214145996822
-ui\BubbleWindow.xaml;ui\HotkeyPopup.xaml;
+ui\AccountWindow.xaml;ui\BubbleWindow.xaml;ui\HotkeyPopup.xaml;ui\RecordPill.xaml;ui\SetupWindow.xaml;ui\WelcomeWindow.xaml;
 
 False
 

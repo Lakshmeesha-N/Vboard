@@ -40,6 +40,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     private var imeOptions: Int = EditorInfo.IME_NULL
     private var recorder: Recorder? = null
     private var recording = false
+        set(value) {
+            field = value
+            updateScreenAwake()
+        }
 
     /** Minimize mode: keys and top bar hide, only the pill shows and is touchable. */
     private var minimized = false
@@ -66,6 +70,23 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
 
     /** True while a /v1/process round-trip is in flight; a second ✓ is ignored. */
     private var sending = false
+        set(value) {
+            field = value
+            updateScreenAwake()
+        }
+
+    /**
+     * Single funnel for the keep-screen-on flag: the IME window (full keys
+     * and the small-mode pill live in it) stays awake exactly while a take
+     * is recording or its result is sending. Every state change flows
+     * through the two setters above, so no end path can miss it; hiding or
+     * destroying the window releases the flag on top of that. No WakeLock,
+     * no permission: View.keepScreenOn is the official mechanism and IME
+     * windows are regular windows to the window manager.
+     */
+    private fun updateScreenAwake() {
+        keyboardView?.keepScreenOn = ScreenAwake.shouldStayAwake(recording, sending)
+    }
 
     /** One-level Undo: full box text saved before an AI insert/rewrite. */
     private var undoText: String? = null
@@ -130,6 +151,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             it.setOnSuggestionPick { word -> pickSuggestion(word) }
             controller.start()
             keyboardView = it
+            // A recreated window loses the view flag; re-apply the live state.
+            updateScreenAwake()
             // A fresh view always starts full; re-apply the persisted mode
             // (rotation / app switch recreates the window, not the store).
             syncMinimizedState()

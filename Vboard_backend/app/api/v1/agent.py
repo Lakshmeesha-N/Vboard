@@ -3,7 +3,11 @@ from loguru import logger
 
 from app.core.config import settings
 from app.core.exceptions import InvalidRequestError
-from app.core.validators import parse_languages, validate_device_id
+from app.core.validators import (
+    parse_languages,
+    sanitize_app,
+    validate_device_id,
+)
 from app.schemas.agent import AgentRequest, AgentResponse
 from app.services import agent_service
 
@@ -56,7 +60,7 @@ async def handle_agent(
         )
 
     res = await agent_service.cleanup_branch(
-        payload.content, languages=languages_str, app=payload.app
+        payload.content, languages=languages_str, app=sanitize_app(payload.app)
     )
 
     if not res.text or not res.text.strip():

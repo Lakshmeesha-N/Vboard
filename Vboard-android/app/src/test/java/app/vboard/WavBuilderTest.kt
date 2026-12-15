@@ -48,10 +48,10 @@ class WavBuilderTest {
     @Test
     fun durationLimits() {
         assertEquals(4800, WavBuilder.minFrames())
-        assertEquals(480000, WavBuilder.maxFrames())
+        assertEquals(2880000, WavBuilder.maxFrames())
         assertTrue(WavBuilder.isTooShort(4799))
         assertFalse(WavBuilder.isTooShort(4800))
-        // 30s at 16k mono 16-bit stays far under the 5 MB contract cap.
+        // 3 min at 16k mono 16-bit stays under the raised 6 MB cap.
         assertTrue(WavBuilder.HEADER_SIZE + WavBuilder.pcmBytes(WavBuilder.maxFrames()) < WavBuilder.MAX_WAV_BYTES)
     }
 }

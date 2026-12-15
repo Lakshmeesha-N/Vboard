@@ -7,8 +7,9 @@ object WavBuilder {
     const val BITS_PER_SAMPLE = 16
     const val HEADER_SIZE = 44
     const val MIN_DURATION_MS = 300L
-    const val MAX_DURATION_MS = 30_000L
-    const val MAX_WAV_BYTES = 5 * 1024 * 1024
+    const val MAX_DURATION_MS = 180_000L
+    // Raised with the backend cap: a 3 min take is ~5.7 MB on the wire.
+    const val MAX_WAV_BYTES = 6 * 1024 * 1024
 
     fun minFrames(): Int = (SAMPLE_RATE * MIN_DURATION_MS / 1000).toInt()
 

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("VboardDesktop")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+377ba47123fd29dc6cfd51960ead5e6eb3ba4719")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+46358afd0e339a2ee2dd3c4ac2caacff2ce8cb12")]
 [assembly: System.Reflection.AssemblyProductAttribute("VboardDesktop")]
 [assembly: System.Reflection.AssemblyTitleAttribute("VboardDesktop")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

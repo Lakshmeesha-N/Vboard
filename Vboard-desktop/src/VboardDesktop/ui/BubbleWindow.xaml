@@ -6,48 +6,53 @@
         Focusable="False" ResizeMode="NoResize"
         WindowStartupLocation="Manual">
     <Window.Resources>
-        <Style x:Key="IconButton" TargetType="Button">
-            <Setter Property="Background" Value="{x:Null}"/>
-            <Setter Property="BorderBrush" Value="{x:Null}"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <Storyboard x:Key="ListenPulse" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetName="VoiceButton"
+                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                             From="1" To="1.12" Duration="0:0:0.45"/>
+            <DoubleAnimation Storyboard.TargetName="VoiceButton"
+                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                             From="1" To="1.12" Duration="0:0:0.45"/>
+        </Storyboard>
     </Window.Resources>
-    <Border Background="#141414" CornerRadius="32" Padding="10">
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Button x:Name="VoiceButton" Style="{StaticResource IconButton}" Margin="0,0,4,0">
-                <Grid Width="44" Height="44">
-                    <Ellipse Fill="#333333"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Rectangle Width="4" Height="10" Fill="White" RadiusX="2" RadiusY="2" Margin="0,0,3,0"/>
-                        <Rectangle Width="4" Height="16" Fill="White" RadiusX="2" RadiusY="2" Margin="0,0,3,0"/>
-                        <Rectangle Width="4" Height="22" Fill="White" RadiusX="2" RadiusY="2" Margin="0,0,3,0"/>
-                        <Rectangle Width="4" Height="16" Fill="White" RadiusX="2" RadiusY="2" Margin="0,0,3,0"/>
-                        <Rectangle Width="4" Height="10" Fill="White" RadiusX="2" RadiusY="2"/>
-                    </StackPanel>
-                </Grid>
-            </Button>
-            <Button x:Name="CleanupButton" Style="{StaticResource IconButton}" Margin="4,0,0,0">
-                <Grid Width="44" Height="44">
-                    <Ellipse Fill="{x:Null}" StrokeThickness="3">
-                        <Ellipse.Stroke>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#8B5CF6" Offset="0"/>
-                                <GradientStop Color="#3B82F6" Offset="1"/>
-                            </LinearGradientBrush>
-                        </Ellipse.Stroke>
-                    </Ellipse>
-                </Grid>
-            </Button>
-        </StackPanel>
+    <Border Background="#A6161616" BorderBrush="#2A2A2A" BorderThickness="1"
+            CornerRadius="21" Padding="6">
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel x:Name="ButtonsPanel" Orientation="Horizontal"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Button x:Name="VoiceButton" Focusable="False" Cursor="Hand"
+                        Background="{x:Null}" BorderBrush="{x:Null}" BorderThickness="0"
+                        Padding="0" Margin="0" RenderTransformOrigin="0.5,0.5">
+                    <Button.RenderTransform>
+                        <ScaleTransform/>
+                    </Button.RenderTransform>
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Width="30" Height="30">
+                                <Ellipse x:Name="Tint" Fill="Transparent"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Rectangle Width="2.5" Height="6" Fill="White" RadiusX="1.25" RadiusY="1.25" Margin="0,0,2,0"/>
+                                    <Rectangle Width="2.5" Height="9" Fill="White" RadiusX="1.25" RadiusY="1.25" Margin="0,0,2,0"/>
+                                    <Rectangle Width="2.5" Height="12" Fill="White" RadiusX="1.25" RadiusY="1.25" Margin="0,0,2,0"/>
+                                    <Rectangle Width="2.5" Height="9" Fill="White" RadiusX="1.25" RadiusY="1.25" Margin="0,0,2,0"/>
+                                    <Rectangle Width="2.5" Height="6" Fill="White" RadiusX="1.25" RadiusY="1.25"/>
+                                </StackPanel>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Tint" Property="Fill" Value="#1AFFFFFF"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Tint" Property="Fill" Value="#2EFFFFFF"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="NoteText" Foreground="White" FontSize="11"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+        </Grid>
     </Border>
 </Window>

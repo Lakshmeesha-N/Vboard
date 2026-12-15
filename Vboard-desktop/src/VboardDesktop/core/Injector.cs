@@ -4,66 +4,50 @@ using System.Windows.Forms;
 
 namespace VboardDesktop.Core;
 
-/// <summary>Types text where the cursor blinks, then gives the clipboard back.</summary>
+/// <summary>Types text where the cursor blinks. The text stays in the clipboard.</summary>
 internal interface IInjector
 {
     bool InsertText(string text);
 }
 
-/// <summary>Paste trick: borrow clipboard, paste, return it. Nothing is kept.</summary>
+/// <summary>Paste trick: copy, paste, keep the copy for a manual paste.</summary>
 internal sealed class ClipboardInjector : IInjector
 {
     public bool InsertText(string text)
     {
-        System.Windows.Forms.IDataObject? saved = null;
         try
         {
-            saved = Clipboard.GetDataObject();
+            Clipboard.SetText(text);
         }
         catch
         {
+            return false;
         }
 
         try
         {
-            try
-            {
-                Clipboard.SetText(text);
-            }
-            catch
-            {
-                return false;
-            }
+            SendKeys.SendWait("^v");
+        }
+        catch
+        {
+            return false;
+        }
 
-            try
-            {
-                SendKeys.SendWait("^v");
-            }
-            catch
-            {
-                return false;
-            }
+        Thread.Sleep(Config.AppConfig.PasteWaitMs);
+        return true;
+    }
 
-            Thread.Sleep(Config.AppConfig.PasteWaitMs);
+    /// <summary>Fallback only: leaves the text in the clipboard for a manual paste.</summary>
+    public bool CopyText(string text)
+    {
+        try
+        {
+            Clipboard.SetText(text);
             return true;
         }
-        finally
+        catch
         {
-            try
-            {
-                Thread.Sleep(Config.AppConfig.ClipboardBackMs);
-                if (saved != null)
-                {
-                    Clipboard.SetDataObject(saved, true);
-                }
-                else
-                {
-                    Clipboard.Clear();
-                }
-            }
-            catch
-            {
-            }
+            return false;
         }
     }
 }

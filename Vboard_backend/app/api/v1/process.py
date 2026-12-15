@@ -1,3 +1,4 @@
+import asyncio
 import time
 from typing import Optional
 
@@ -14,8 +15,11 @@ from fastapi import (
 from loguru import logger
 
 from app.core.config import settings
+from app.core.exceptions import AppError
 from app.core.validators import (
     parse_languages,
+    safe_device_label,
+    sanitize_app,
     validate_context_text,
     validate_device_id,
 )
@@ -23,6 +27,9 @@ from app.schemas.process import ActionModel, ProcessResponse
 from app.services import pipeline
 
 router = APIRouter()
+
+# Total budget for guardrail + STT + LLM. Exceeding it returns 504.
+PROCESS_TIMEOUT_S = 60.0
 
 
 @router.post("/process", response_model=ProcessResponse)
@@ -36,41 +43,12 @@ async def process_audio(
     app: Optional[str] = Form(None, description="Source app name, e.g. Gmail"),
 ) -> ProcessResponse:
     """Thin HTTP endpoint for speech processing."""
-    read_start = time.perf_counter()
-    wav_bytes = await audio.read(settings.MAX_AUDIO_BYTES + 1)
-    read_ms = (time.perf_counter() - read_start) * 1000.0
-
-    if len(wav_bytes) > settings.MAX_AUDIO_BYTES:
-        max_mb = settings.MAX_AUDIO_BYTES // (1024 * 1024)
-        logger.warning(
-            "Rejecting audio: reason=size_limit bytes={} limit_bytes={} device={}",
-            len(wav_bytes),
-            settings.MAX_AUDIO_BYTES,
-            device_id or "none",
-        )
-        raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail=f"Audio payload exceeds maximum size limit of {max_mb} MB",
-        )
-    if not wav_bytes:
-        logger.warning(
-            "Rejecting audio: reason=empty_payload device={}",
-            device_id or "none",
-        )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Audio payload is empty",
-        )
-
-    validate_device_id(device_id)
-    validate_context_text(context_text)
-    parsed_langs = parse_languages(languages)
-
-    # Accounts gate: skipped entirely when AUTH_REQUIRED=false (current APK path).
-    # Lazy imports keep the app bootable without jwt/sqlalchemy installed.
+    # Accounts gate FIRST when required: reject unauthenticated callers
+    # before reading the upload body. Skipped entirely when
+    # AUTH_REQUIRED=false (current APK path). Lazy imports keep the app
+    # bootable without jwt/sqlalchemy installed.
     voice_ctx = None
     if settings.AUTH_REQUIRED:
-        from app.core.exceptions import AppError
         from app.services import auth_service, usage_service
 
         token = auth_service.extract_bearer(request.headers.get("authorization"))
@@ -80,13 +58,56 @@ async def process_audio(
             auth_service.verify_access_token(token)
         )
 
-    result = await pipeline.run(
-        wav_bytes,
-        languages=parsed_langs,
-        read_ms=read_ms,
-        context_text=context_text or "",
-        app=app,
-    )
+    read_start = time.perf_counter()
+    wav_bytes = await audio.read(settings.MAX_AUDIO_BYTES + 1)
+    read_ms = (time.perf_counter() - read_start) * 1000.0
+
+    # Fixed placeholder until validate_device_id below passes; raw input
+    # must never reach the logs.
+    device_log = safe_device_label(device_id)
+
+    if len(wav_bytes) > settings.MAX_AUDIO_BYTES:
+        max_mb = settings.MAX_AUDIO_BYTES // (1024 * 1024)
+        logger.warning(
+            "Rejecting audio: reason=size_limit bytes={} limit_bytes={} device={}",
+            len(wav_bytes),
+            settings.MAX_AUDIO_BYTES,
+            device_log,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"Audio payload exceeds maximum size limit of {max_mb} MB",
+        )
+    if not wav_bytes:
+        logger.warning(
+            "Rejecting audio: reason=empty_payload device={}",
+            device_log,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Audio payload is empty",
+        )
+
+    validate_device_id(device_id)
+    validate_context_text(context_text)
+    parsed_langs = parse_languages(languages)
+    # Sanitized label (or None = treated as empty downstream). Never an
+    # error, so old clients keep working.
+    app_label = sanitize_app(app)
+
+    try:
+        result = await asyncio.wait_for(
+            pipeline.run(
+                wav_bytes,
+                languages=parsed_langs,
+                read_ms=read_ms,
+                context_text=context_text or "",
+                app=app_label,
+            ),
+            timeout=PROCESS_TIMEOUT_S,
+        )
+    except asyncio.TimeoutError:
+        raise AppError("Speech processing timed out", status_code=504) from None
 
     # Counts-only write after the result exists; runs after the response.
     if voice_ctx is not None:
@@ -109,7 +130,7 @@ async def process_audio(
         "action_type={}, used_fallback={}, fallback_reason={}, "
         "prompt_tokens={}, completion_tokens={}, cached_tokens={}, "
         "reasoning_tokens={}",
-        device_id or "none",
+        device_log,
         t.get("read_ms", 0.0),
         t.get("guardrail_ms", 0.0),
         t.get("stt_ms", 0.0),

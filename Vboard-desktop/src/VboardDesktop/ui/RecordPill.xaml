@@ -1,0 +1,106 @@
+<Window x:Class="VboardDesktop.Ui.RecordPill"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        Focusable="False" ResizeMode="NoResize" SnapsToDevicePixels="True" UseLayoutRounding="True"
+        WindowStartupLocation="Manual">
+    <Window.Resources>
+        <Storyboard x:Key="BusySpin" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="SpinnerArc" Storyboard.TargetProperty="Angle"
+                             From="0" To="360" Duration="0:0:0.9"/>
+        </Storyboard>
+    </Window.Resources>
+    <Border x:Name="PillBox" Background="#8C161616" BorderBrush="#2A2A2A" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" Opacity="0.5" BlurRadius="14" ShadowDepth="2"/>
+        </Border.Effect>
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel x:Name="RecordPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                <Grid x:Name="LeftCell" Width="68" VerticalAlignment="Center">
+                    <StackPanel x:Name="BarsPanel" Orientation="Horizontal"
+                                VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="NoteText" Foreground="White" FontSize="11"
+                               HorizontalAlignment="Left" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                    <Ellipse x:Name="Spinner" Width="20" Height="20" Stroke="#C9CCD6" StrokeThickness="3"
+                             StrokeDashArray="10 8" Visibility="Collapsed"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform>
+                            <RotateTransform x:Name="SpinnerArc"/>
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+                </Grid>
+                <Button x:Name="CancelButton" Focusable="False" Cursor="Hand"
+                        Background="{x:Null}" BorderBrush="{x:Null}" BorderThickness="0"
+                        Padding="0" ToolTip="Cancel">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="Face" Width="30" Height="30"
+                                  RenderTransformOrigin="0.5,0.5" Background="Transparent">
+                                <Grid.RenderTransform>
+                                    <ScaleTransform ScaleX="1" ScaleY="1"/>
+                                </Grid.RenderTransform>
+                                <Ellipse x:Name="Dot" Fill="#43434C"/>
+                                <Path Data="M10,10 L20,20 M20,10 L10,20" Stroke="#D8D8DE"
+                                      StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Dot" Property="Fill" Value="#52525C"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Face" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <ScaleTransform ScaleX="0.88" ScaleY="0.88"/>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <Button x:Name="DoneButton" Focusable="False" Cursor="Hand"
+                        Background="{x:Null}" BorderBrush="{x:Null}" BorderThickness="0"
+                        Padding="0" ToolTip="Done">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="Face" Width="30" Height="30"
+                                  RenderTransformOrigin="0.5,0.5" Background="Transparent">
+                                <Grid.RenderTransform>
+                                    <ScaleTransform ScaleX="1" ScaleY="1"/>
+                                </Grid.RenderTransform>
+                                <Ellipse x:Name="Dot" Fill="White"/>
+                                <Path Data="M9,15 L13,19 L21,10" Stroke="#1A1A1D"
+                                      StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Dot" Property="Fill" Value="#E6E6E6"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Face" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <ScaleTransform ScaleX="0.88" ScaleY="0.88"/>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </StackPanel>
+            <Button x:Name="RetryButton" Focusable="False" Cursor="Hand"
+                    Background="{x:Null}" BorderBrush="{x:Null}" BorderThickness="0"
+                    Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Foreground="White" FontSize="13" Visibility="Collapsed">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          TextElement.FontSize="13"/>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </Grid>
+    </Border>
+</Window>

@@ -25,6 +25,38 @@ IST = ZoneInfo("Asia/Kolkata")
 # Single-worker accurate; multi-worker may allow ~N*limit (documented limit).
 _hits: dict[str, list[float]] = {}
 
+# Consecutive background usage-write failures (process-local). Reset on
+# every successful write; surfaced in the failure log line so a broken
+# write path (e.g. DB down) is visible instead of silently free usage.
+_consecutive_write_failures: int = 0
+
+
+def _note_write_failure(op: str, exc: BaseException) -> int:
+    """Count a failed usage write and log a clear error line.
+
+    Logs only the exception class name and code location — never counts
+   -adjacent values beyond numerics, never text or audio. The response
+    still succeeds; callers must not raise. Returns the new count.
+    """
+    global _consecutive_write_failures
+    from loguru import logger
+
+    _consecutive_write_failures += 1
+    logger.error(
+        "Usage write failed: op={} consecutive_failures={} error={} at {}",
+        op,
+        _consecutive_write_failures,
+        type(exc).__name__,
+        _error_location(exc),
+    )
+    return _consecutive_write_failures
+
+
+def _note_write_success() -> None:
+    """Reset the consecutive-failure count after a successful write."""
+    global _consecutive_write_failures
+    _consecutive_write_failures = 0
+
 
 @dataclass
 class VoiceCtx:
@@ -209,11 +241,9 @@ def record_voice(
             row.audio_seconds += max(audio_seconds, 0.0)
             _touch_device(session, user_id, device_id)
     except Exception as exc:
-        logger.warning(
-            "Usage write failed: words={} error={} at {}",
-            words, type(exc).__name__, _error_location(exc),
-        )
+        _note_write_failure("voice", exc)
     else:
+        _note_write_success()
         logger.info("Usage saved: words={}", words)
 
 
@@ -229,11 +259,9 @@ def record_cleanup(user_id: int, content_chars: int) -> None:
             row.cleanups += 1
             row.cleanup_chars += max(content_chars, 0)
     except Exception as exc:
-        logger.warning(
-            "Cleanup write failed: error={} at {}",
-            type(exc).__name__, _error_location(exc),
-        )
+        _note_write_failure("cleanup", exc)
     else:
+        _note_write_success()
         logger.info("Usage saved: cleanups=1")
 
 

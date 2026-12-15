@@ -21,6 +21,7 @@ internal static class AppConfig
     public const string FailedNote = "Failed";
     public const string SendFailed = "Could not reach backend.";
     public const string TypeFailed = "Could not type that.";
+    public const string CopiedNote = "Copied to clipboard.";
     public const string LimitNote = "Limit reached, try later.";
     public const string TooLongNote = "Too long, try shorter.";
     public const int BackendTimeoutSec = 20;
@@ -47,4 +48,27 @@ internal static class AppConfig
     public const int ChunkMs = 100;
     public const int BytesPerSecond = 32000;
     public const double MinSeconds = 0.3;
+    public const string AccountTitle = "Vboard Account";
+    public const string WelcomeTitle = "Welcome to Vboard";
+    public const string WelcomeSubtitle = "Speak how you think. Type how you want.";
+    public const string SetupTitle = "Quick setup";
+    public const string SetupSubtitle = "Thirty seconds, then Vboard gets out of your way.";
+    public const string SetupMicText = "1. Speak — your mic is listening…";
+    public const string SetupMicHeard = "1. Mic hears you ✓";
+    public const string SetupHotkeyText = "2. Press Ctrl+Alt+J to talk";
+    public const string SetupHotkeyDone = "2. Hotkey works ✓";
+    public const string SetupTryText = "3. Click below, press Ctrl+Alt+J, speak, press again";
+    public const string SetupDoneLabel = "Done";
+    public const string SetupFlagFile = "setup_done";
+    public const double SetupMicLevel = 0.08;
+    public const string SignInLabel = "Sign in with Google";
+    public const string SignOutLabel = "Sign out";
+    public const string WorkingNote = "Working...";
+    public const string SignInFailed = "Sign-in failed. Try again.";
+    public const string SignInCancelled = "Sign-in was cancelled.";
+    public const string SignInTimedOut = "Sign-in timed out. Try again.";
+    public const string SignedOutNote = "Signed out.";
+    public const string AccountFailed = "Could not load account.";
+    public const int MaxSelectionChars = 10000;
+    public const int SelectWaitMs = 150;
 }

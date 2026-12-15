@@ -21,6 +21,8 @@ from app.core.exceptions import (
 )
 from app.core.validators import (
     parse_languages,
+    safe_device_label,
+    sanitize_app,
     validate_context_text,
     validate_device_id,
 )
@@ -93,7 +95,8 @@ async def stream_endpoint(websocket: WebSocket) -> None:
     device_id = start.get("device_id")
     box_text = start.get("box_text") or ""
     languages_raw = start.get("languages")
-    app_name = start.get("app")
+    # Sanitized (None = treated as empty). Never an error.
+    app_name = sanitize_app(start.get("app"))
     if not isinstance(box_text, str) or not isinstance(
         languages_raw, (str, type(None))
     ):
@@ -111,7 +114,7 @@ async def stream_endpoint(websocket: WebSocket) -> None:
     parsed_langs = parse_languages(languages_raw)
     logger.info(
         "Stream start: device={} langs={}",
-        device_id or "none",
+        safe_device_label(device_id),
         len(parsed_langs) if parsed_langs else 0,
     )
 
@@ -217,7 +220,7 @@ async def stream_endpoint(websocket: WebSocket) -> None:
     except RateLimitedError as exc:
         logger.warning(
             "Stream error: device={} code={} error={}",
-            device_id or "none", _CODE_RATE_LIMITED, type(exc).__name__,
+            safe_device_label(device_id), _CODE_RATE_LIMITED, type(exc).__name__,
         )
         await _send_error(websocket, _CODE_RATE_LIMITED, str(exc) or "Rate limited")
         await websocket.close(code=_CODE_RATE_LIMITED)
@@ -225,7 +228,7 @@ async def stream_endpoint(websocket: WebSocket) -> None:
     except (InvalidAudioError, MetaApiError) as exc:
         logger.warning(
             "Stream error: device={} code={} error={}",
-            device_id or "none", _CODE_UPSTREAM, type(exc).__name__,
+            safe_device_label(device_id), _CODE_UPSTREAM, type(exc).__name__,
         )
         await _send_error(websocket, _CODE_UPSTREAM, str(exc) or "Upstream error")
         await websocket.close(code=_CODE_UPSTREAM)
@@ -281,7 +284,7 @@ async def stream_endpoint(websocket: WebSocket) -> None:
         "Stream timings for device {}: chunks={}, bytes={}, elapsed_ms={:.2f}, "
         "cut={}, partials={}, words={}, action_type={}, used_fallback={}, "
         "fallback_reason={}, prompt_tokens={}, completion_tokens={}",
-        device_id or "none",
+        safe_device_label(device_id),
         state["chunks"],
         state["bytes"],
         elapsed_ms,

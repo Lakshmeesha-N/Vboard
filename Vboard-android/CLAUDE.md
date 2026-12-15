@@ -101,7 +101,7 @@ Before writing network code (F5), read `contract/openapi.json`. If missing, **ST
 - **Permissions:** Manifest needs `INTERNET` and `RECORD_AUDIO`. Keyboard checks `RECORD_AUDIO` and opens the Settings `Activity` if missing.
 - **Textbox Read/Write:** Read via `getTextBeforeCursor(n, 0)` + `getTextAfterCursor(n, 0)` (handle `null`, cap length). Edit inside `beginBatchEdit()` / `endBatchEdit()` using `deleteSurroundingTextInCodePoints()` (for Kannada combining characters) and `commitText()`.
 - **Undo:** Keep previous full text in memory to restore on Undo tap.
-- **Audio:** Build tap-to-record with `✕` and `✓` first, as in the mockup[cite: 1]. Hold-to-talk is optional, later. Ignore `< 0.3s`, cap at `30s`. `AudioRecord` at 16000 Hz, mono, 16-bit PCM + 44-byte WAV header in memory.
+- **Audio:** Build tap-to-record with `✕` and `✓` first, as in the mockup[cite: 1]. Hold-to-talk is optional, later. Ignore `< 0.3s`, cap at `3 min` (backend raised to match). `AudioRecord` at 16000 Hz, mono, 16-bit PCM + 44-byte WAV header in memory.
 - **Dev Network:** Cleartext HTTP allowed in `debug` only (`network_security_config.xml`). USB route: `adb reverse tcp:8000 tcp:8000` (`http://127.0.0.1:8000`).
 
 ---

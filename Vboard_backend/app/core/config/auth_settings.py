@@ -25,6 +25,11 @@ class AuthSettings(BaseSettings):
         default=None,
         description="Google OAuth client ID token audience (required for Google login)",
     )
+    GOOGLE_CLIENT_IDS: Optional[str] = Field(
+        default=None,
+        description="Extra Google OAuth client IDs, comma-separated; "
+        "combined with GOOGLE_CLIENT_ID (dupes and blanks dropped)",
+    )
     REFRESH_TOKEN_DAYS: int = Field(
         default=30,
         description="Refresh token lifetime in days (server setting)",

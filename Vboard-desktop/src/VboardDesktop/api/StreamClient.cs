@@ -11,6 +11,9 @@ namespace VboardDesktop.Api;
 internal sealed class StreamRun
 {
     public string? Text;
+    public string? Action;
+    public string? Find;
+    public int Which;
     public string? Note;
     public bool Fallback;
 }
@@ -37,9 +40,9 @@ internal sealed class StreamClient : IDisposable
         throw new InvalidOperationException("Bad backend URL.");
     }
 
-    public async Task ConnectAsync(string deviceId, string? bearer, CancellationToken ct)
+    public async Task ConnectAsync(string deviceId, string? bearer, string? boxText, CancellationToken ct)
     {
-        var uri = new Uri(ToWsUrl(Config.AppConfig.BackendUrl));
+        var uri = new Uri(ToWsUrl(Config.BackendOptions.Current.BackendUrl));
         if (!string.IsNullOrEmpty(bearer))
         {
             _ws.Options.SetRequestHeader("Authorization", "Bearer " + bearer);
@@ -50,7 +53,7 @@ internal sealed class StreamClient : IDisposable
         {
             type = "start",
             device_id = deviceId,
-            box_text = "",
+            box_text = boxText ?? "",
             languages = (string?)null,
             app = (string?)null,
         });
@@ -113,13 +116,32 @@ internal sealed class StreamClient : IDisposable
 
             if (type == "final")
             {
-                string? text = ReadActionText(msg);
-                if (string.IsNullOrWhiteSpace(text))
+                var voice = new VoiceResult { Status = 200 };
+                try
+                {
+                    using var doc = JsonDocument.Parse(msg);
+                    if (doc.RootElement.TryGetProperty("action", out var action))
+                    {
+                        VoiceResult.ReadAction(action, voice);
+                    }
+                }
+                catch
+                {
+                }
+
+                if (string.IsNullOrWhiteSpace(voice.Text))
                 {
                     return new StreamRun { Note = Config.AppConfig.DidNotCatch, Fallback = false };
                 }
 
-                return new StreamRun { Text = text, Fallback = false };
+                return new StreamRun
+                {
+                    Text = voice.Text,
+                    Action = voice.Action,
+                    Find = voice.Find,
+                    Which = voice.Which,
+                    Fallback = false,
+                };
             }
 
             if (type == "error")
@@ -173,26 +195,6 @@ internal sealed class StreamClient : IDisposable
             if (doc.RootElement.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
             {
                 return prop.GetString();
-            }
-        }
-        catch
-        {
-        }
-
-        return null;
-    }
-
-    private static string? ReadActionText(string json)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("action", out var action) && action.ValueKind != JsonValueKind.Null)
-            {
-                if (action.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String)
-                {
-                    return text.GetString();
-                }
             }
         }
         catch

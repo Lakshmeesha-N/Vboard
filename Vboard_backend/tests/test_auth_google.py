@@ -37,15 +37,21 @@ def db(monkeypatch):
     monkeypatch.setattr(settings, "DATABASE_URL", url)
     monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-client-id")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_IDS", None)
     init_db(url)
     Base.metadata.create_all(session_mod._engine)
     yield url
     close_db()
 
 
-def _fake_verifier(payload):
+def _fake_verifier(payload, expected_audience="test-client-id"):
     def _verify(token, request, audience):
-        assert audience == "test-client-id"
+        auds = audience if isinstance(audience, list) else [audience]
+        assert auds == (
+            [expected_audience]
+            if isinstance(expected_audience, str)
+            else expected_audience
+        )
         return dict(payload)
 
     return _verify
@@ -257,3 +263,100 @@ async def test_relogin_after_delete_carries_usage(db, monkeypatch):
         assert me.json()["voice"]["words_used"] == 100
         assert me.json()["cleanup"]["used"] == 2
         assert me.json()["streak_days"] >= 1
+
+
+@pytest.mark.asyncio
+async def test_google_login_matches_first_client_id(db, monkeypatch):
+    """Token audience matching the first of several IDs is accepted."""
+    import google.oauth2.id_token
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "first-id.apps.googleusercontent.com")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_IDS", "second-id.apps.googleusercontent.com")
+    monkeypatch.setattr(
+        google.oauth2.id_token,
+        "verify_oauth2_token",
+        _fake_verifier(
+            FAKE_PAYLOAD,
+            ["first-id.apps.googleusercontent.com", "second-id.apps.googleusercontent.com"],
+        ),
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _post(client, {"id_token": "x"})
+
+    assert resp.status_code == 200
+    assert resp.json()["user"]["email"] == "gio@example.com"
+
+
+@pytest.mark.asyncio
+async def test_google_login_matches_second_client_id_dedupes(db, monkeypatch):
+    """Dupes and blanks collapse; a token for the second ID is accepted."""
+    import google.oauth2.id_token
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "first-id")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_IDS", " second-id ,first-id,, ")
+    monkeypatch.setattr(
+        google.oauth2.id_token,
+        "verify_oauth2_token",
+        _fake_verifier(FAKE_PAYLOAD, ["first-id", "second-id"]),
+    )
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _post(client, {"id_token": "x"})
+
+    assert resp.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_google_login_unknown_audience_401(db, monkeypatch):
+    """Token audience matching none of the allowed IDs is rejected."""
+    import google.oauth2.id_token
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "first-id")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_IDS", "second-id")
+
+    def _reject(token, request, audience):
+        raise ValueError("Wrong audience. Audience ... does not match")
+
+    monkeypatch.setattr(google.oauth2.id_token, "verify_oauth2_token", _reject)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _post(client, {"id_token": "x"})
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Invalid Google token"}
+
+
+@pytest.mark.asyncio
+async def test_google_login_empty_list_501(db, monkeypatch):
+    """Blank IDs everywhere behaves exactly like no IDs: fail closed, no verify."""
+    import google.oauth2.id_token
+
+    calls = []
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", None)
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_IDS", "  , ,")
+
+    def _spy(token, request, audience):
+        calls.append(audience)
+        return dict(FAKE_PAYLOAD)
+
+    monkeypatch.setattr(google.oauth2.id_token, "verify_oauth2_token", _spy)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _post(client, {"id_token": "x"})
+
+    assert resp.status_code == 501
+    assert resp.json() == {"detail": "Google login is not configured"}
+    assert calls == []

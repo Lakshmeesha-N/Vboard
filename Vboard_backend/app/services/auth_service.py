@@ -83,6 +83,21 @@ def new_refresh_token() -> tuple[str, str]:
     return raw, hash_refresh_token(raw)
 
 
+def _google_audiences() -> list[str]:
+    """Allowed Google audiences: GOOGLE_CLIENT_ID + GOOGLE_CLIENT_IDS combined.
+
+    Deduped, blanks dropped, single-ID setups behave exactly as before.
+    """
+    seen: list[str] = []
+    raw = [settings.GOOGLE_CLIENT_ID or ""]
+    raw.extend((settings.GOOGLE_CLIENT_IDS or "").split(","))
+    for entry in raw:
+        entry = entry.strip()
+        if entry and entry not in seen:
+            seen.append(entry)
+    return seen
+
+
 def verify_google_id_token(id_token_str: str) -> dict:
     """Verify a Google ID token: signature, expiry, audience, verified email.
 
@@ -92,7 +107,7 @@ def verify_google_id_token(id_token_str: str) -> dict:
     from google.auth.transport import requests as google_requests
     from google.oauth2 import id_token as google_id_token
 
-    audience = settings.GOOGLE_CLIENT_ID
+    audience = _google_audiences()
     if not audience:
         raise AppError("Google login is not configured", status_code=501)
     try:

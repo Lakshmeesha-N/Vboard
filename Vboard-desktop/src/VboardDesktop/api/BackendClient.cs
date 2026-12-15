@@ -17,18 +17,23 @@ internal sealed class BackendClient : IDisposable
     {
         _http = new HttpClient
         {
-            BaseAddress = new Uri(Config.AppConfig.BackendUrl),
+            BaseAddress = new Uri(Config.BackendOptions.Current.BackendUrl),
             Timeout = TimeSpan.FromSeconds(Config.AppConfig.BackendTimeoutSec),
         };
     }
 
-    public async Task<(string? Text, string? FailNote)> SendProcessAsync(byte[] wav, string deviceId, CancellationToken ct = default)
+    public async Task<VoiceResult> SendProcessAsync(
+        byte[] wav, string deviceId, string? contextText, CancellationToken ct = default)
     {
         using var form = new MultipartFormDataContent();
         var audio = new ByteArrayContent(wav);
         audio.Headers.ContentType = new MediaTypeHeaderValue("audio/x-wav");
         form.Add(audio, "audio", "recording.wav");
         form.Add(new StringContent(deviceId), "device_id");
+        if (!string.IsNullOrWhiteSpace(contextText))
+        {
+            form.Add(new StringContent(contextText), "context_text");
+        }
 
         HttpResponseMessage res;
         try
@@ -37,7 +42,7 @@ internal sealed class BackendClient : IDisposable
         }
         catch
         {
-            return (null, Config.AppConfig.SendFailed);
+            return VoiceResult.Fail(0, Config.AppConfig.SendFailed);
         }
 
         using (res)
@@ -45,52 +50,45 @@ internal sealed class BackendClient : IDisposable
             int code = (int)res.StatusCode;
             if (code == 429)
             {
-                return (null, Config.AppConfig.LimitNote);
+                return VoiceResult.Fail(code, Config.AppConfig.LimitNote);
             }
 
             if (code == 413)
             {
-                return (null, Config.AppConfig.TooLongNote);
+                return VoiceResult.Fail(code, Config.AppConfig.TooLongNote);
             }
 
             if (code == 400)
             {
-                return (null, Config.AppConfig.DidNotCatch);
+                return VoiceResult.Fail(code, Config.AppConfig.DidNotCatch);
             }
 
             if (!res.IsSuccessStatusCode)
             {
-                return (null, Config.AppConfig.SendFailed);
+                return VoiceResult.Fail(code, Config.AppConfig.SendFailed);
             }
 
             try
             {
+                var result = new VoiceResult { Status = code };
                 using var stream = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
                 using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
                 var root = doc.RootElement;
-                string? note = null;
-                if (root.TryGetProperty("note", out var noteProp) && noteProp.ValueKind == JsonValueKind.String)
+                if (root.TryGetProperty("action", out var action))
                 {
-                    note = noteProp.GetString();
+                    VoiceResult.ReadAction(action, result);
                 }
 
-                if (root.TryGetProperty("action", out var action) && action.ValueKind != JsonValueKind.Null)
+                if (string.IsNullOrWhiteSpace(result.Text))
                 {
-                    if (action.TryGetProperty("text", out var textProp) && textProp.ValueKind == JsonValueKind.String)
-                    {
-                        string? text = textProp.GetString();
-                        if (!string.IsNullOrWhiteSpace(text))
-                        {
-                            return (text, note);
-                        }
-                    }
+                    return VoiceResult.Fail(code, Config.AppConfig.DidNotCatch);
                 }
 
-                return (null, Config.AppConfig.DidNotCatch);
+                return result;
             }
             catch
             {
-                return (null, Config.AppConfig.SendFailed);
+                return VoiceResult.Fail(code, Config.AppConfig.SendFailed);
             }
         }
     }
