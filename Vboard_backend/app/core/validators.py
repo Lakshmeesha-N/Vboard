@@ -8,6 +8,11 @@ from app.core.config import settings
 from app.core.exceptions import InvalidRequestError
 
 DEVICE_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+
+# Source-app labels are free-form client hints (e.g. "Gmail"). Only these
+# characters survive sanitizing; the result is capped in length below.
+MAX_APP_LABEL_LENGTH: int = 64
+_APP_SAFE_CHARS_RE = re.compile(r"[^A-Za-z0-9 ._-]")
 _CANONICAL_LANGUAGE_MAP: dict[str, str] = {
     lang.lower(): lang for lang in META_SUPPORTED_LANGUAGES
 }
@@ -23,7 +28,7 @@ def validate_device_id(device_id: Optional[str]) -> Optional[str]:
     if device_id is None:
         return None
 
-    if not DEVICE_ID_PATTERN.match(device_id):
+    if not isinstance(device_id, str) or not DEVICE_ID_PATTERN.match(device_id):
         raise InvalidRequestError(
             "Invalid device_id: must be 1-64 alphanumeric "
             "characters, underscores, or hyphens"
@@ -32,6 +37,37 @@ def validate_device_id(device_id: Optional[str]) -> Optional[str]:
     # Log ONLY the validated device identifier
     logger.info("Processing audio request for device: {}", device_id)
     return device_id
+
+
+def safe_device_label(device_id: object) -> str:
+    """Log-safe device label: the id when valid, else a fixed placeholder.
+
+    Use this for any logging that happens before validate_device_id runs,
+    so raw attacker-controlled input never reaches the log stream.
+    None maps to "none" (legacy), anything invalid maps to "invalid".
+    """
+    if device_id is None:
+        return "none"
+    if isinstance(device_id, str) and DEVICE_ID_PATTERN.match(device_id):
+        return device_id
+    return "invalid"
+
+
+def sanitize_app(app: object) -> Optional[str]:
+    """Sanitize a source-app label, or return None when it must be ignored.
+
+    Keeps only letters, numbers, space, dot, dash, and underscore; trims
+    surrounding spaces and caps the length at MAX_APP_LABEL_LENGTH. When
+    nothing is left (non-string, empty after cleaning) the result is None,
+    which downstream code treats as empty — never an error, so old
+    clients keep working.
+    """
+    if not isinstance(app, str):
+        return None
+    cleaned = _APP_SAFE_CHARS_RE.sub("", app).strip()
+    if not cleaned:
+        return None
+    return cleaned[:MAX_APP_LABEL_LENGTH]
 
 
 def validate_context_text(context_text: Optional[str]) -> Optional[str]:
