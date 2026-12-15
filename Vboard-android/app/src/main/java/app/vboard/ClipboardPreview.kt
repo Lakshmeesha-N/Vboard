@@ -22,6 +22,7 @@ object ClipboardPreview {
     fun preview(text: String, maxChars: Int): String {
         require(maxChars >= 1)
         val flat = text.replace('\r', ' ').replace('\n', ' ')
+            .replace(Regex("\\s+"), " ")
         if (flat.codePointCount(0, flat.length) <= maxChars) return flat
         val end = flat.offsetByCodePoints(0, maxChars - 1)
         return flat.substring(0, end) + "…"

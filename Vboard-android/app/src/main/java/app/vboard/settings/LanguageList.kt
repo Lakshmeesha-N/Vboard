@@ -36,7 +36,13 @@ object LanguageList {
         return csv.split(",").map { it.trim() }.filter { it in ALL }.distinct()
     }
 
-    fun hasLanguages(csv: String?): Boolean = isValid(parse(csv))
+    fun hasLanguages(csv: String?): Boolean {
+        if (csv.isNullOrBlank()) return false
+        val tokens = csv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return false
+        if (tokens.any { it !in ALL }) return false
+        return isValid(tokens.distinct())
+    }
 
     /** Add-sheet priority: these first (if unchosen), then the rest in picker order. */
     val ADD_PRIORITY = listOf("Kannada", "Hindi", "Tamil", "Telugu", "English")

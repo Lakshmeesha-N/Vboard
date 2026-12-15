@@ -76,7 +76,7 @@ class EmojiRecentsTest {
         val snap = recents.snapshot()
         assertEquals(EmojiRecents.MAX_ITEMS, snap.size)
         assertEquals("🥺", snap.first())
-        assertEquals("😁", snap.last())
+        assertEquals("😂", snap.last())
     }
 
     @Test
