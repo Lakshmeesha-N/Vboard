@@ -139,6 +139,15 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         imeOptions = info?.imeOptions ?: EditorInfo.IME_NULL
+        // A live take must never follow the user into a credential field:
+        // kill the mic, wipe RAM audio, leave the pill idle. Typing is
+        // untouched; this only aborts an in-flight recording.
+        if (recording && passwordBlocked()) {
+            stopRecordingSilently()
+            cancelStream()
+            clearPendingWav()
+            keyboardView?.showIdleBar()
+        }
         clearUndo()
         keyboardView?.showLetters()
         keyboardView?.refreshInsets()
@@ -277,12 +286,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     }
 
     override fun onVoiceClick() {
+        if (passwordBlocked()) return
         if (recording) return
-        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
-        if (ContextPolicy.isPasswordInputType(inputType)) {
-            toast(MSG_PASSWORD_DISABLED)
-            return
-        }
         if (!hasMicPermission()) {
             toast("Microphone needed for voice. Opening setup.")
             openSetup()
@@ -323,13 +328,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     }
 
     override fun onAiClick() {
+        if (passwordBlocked()) return
         if (sending || recording) return
         val ed = editor ?: return
         val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
-        if (ContextPolicy.isPasswordInputType(inputType)) {
-            toast(MSG_PASSWORD_DISABLED)
-            return
-        }
         if (!sessionAllowsNetwork()) {
             toast(MSG_SIGN_IN_REQUIRED)
             openSetup()
@@ -657,6 +659,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
      * recording face. Same guards, Recorder and stream-first path as voice.
      */
     override fun onMicClick() {
+        if (passwordBlocked()) return
         if (recording) return
         onVoiceClick()
     }
@@ -785,6 +788,15 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
                 // Teardown must never crash the IME.
             }
             null
+        }
+        // Re-check the CURRENT field: a take started elsewhere must never be
+        // sent from a credential field. RAM audio is wiped, nothing is sent.
+        if (passwordBlocked()) {
+            cancelStream()
+            if (wav != null) Arrays.fill(wav, 0)
+            clearPendingWav()
+            keyboardView?.showIdleBar()
+            return
         }
         if (wav == null) {
             // Short take: nothing to stream or POST.
@@ -1044,6 +1056,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
      * reaches here.
      */
     private fun applyProcessResult(code: Int, resp: ProcessResponse?) {
+        // Results must never land in a credential field the user switched to
+        // mid-round-trip; the audio for this result stays out of the box.
+        if (code == 200 && resp?.action != null && passwordBlocked()) return
         when {
             code != 200 || resp == null ->
                 toast(MSG_BAD_RECORDING)
@@ -1325,6 +1340,19 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
+    /**
+     * Single password gate for voice start (mic key, small-mode pill),
+     * the check/confirm send, and Clean up. True means blocked: shows the
+     * hint and the caller must return with nothing recorded or sent. Plain
+     * numeric and phone fields are never blocked (see ContextPolicy).
+     */
+    private fun passwordBlocked(): Boolean {
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        if (!ContextPolicy.isPasswordInputType(inputType)) return false
+        toast(MSG_PASSWORD_VOICE)
+        return true
+    }
+
     private fun hasMicPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
@@ -1364,5 +1392,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         private const val MSG_AGENT_FAILED = "Couldn't clean up. Try again."
         private const val MSG_SIGN_IN_REQUIRED = "Please sign in to use voice & AI"
         private const val MSG_PASSWORD_DISABLED = "Voice & AI disabled in password fields"
+        private const val MSG_PASSWORD_VOICE = "Voice is off in password fields."
     }
 }
