@@ -141,7 +141,7 @@ Planned blocks (rename if you must, but keep the map true):
 - VoiceBarsDrawable: white 5-bar voice icon drawable (used by TopBarView)
 - GridIconDrawable: plain 4-rounded-squares grid icon, no glow (tools toggle, used by TopBarView)
 - ClipboardIconDrawable / SmallModeIconDrawable: tools-row chip icons (used by TopBarView)
-- ClipboardStore: in-memory history, newest-first, 20 x 500 chars, dedupe to top, copy time for chip expiry (pure Kotlin, unit tested)
+- ClipboardStore: in-memory history, newest-first, 20 x 700 chars, dedupe to top, copy time for chip expiry (pure Kotlin, unit tested)
 - ClipboardPreview: card/chip truncation, code-point safe ellipsis (pure Kotlin, unit tested)
 - ClipTracker: one-shot chip used/new logic (pure Kotlin, unit tested)
 - ClipboardGridView: full-area 2-column history grid with back, per-card delete, Clear all (used by KeyboardView)

@@ -55,6 +55,6 @@ class ClipboardStore {
         const val MAX_ITEMS = 20
 
         /** Longer copies are skipped entirely, never truncated. */
-        const val MAX_CHARS = 500
+        const val MAX_CHARS = 700
     }
 }

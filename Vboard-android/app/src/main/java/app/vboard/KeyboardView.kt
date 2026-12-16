@@ -58,6 +58,9 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     private var minimized = false
     private var clipboardGrid: ClipboardGridView? = null
     private var clipboardOpen = false
+    /** Top-bar height cached while visible; sizes the panel with the rows. */
+    private var lastTopBarHeightPx = 0
+    private var lastOrientation: Int = Configuration.ORIENTATION_UNDEFINED
     private var emojiGrid: EmojiGridView? = null
     private var emojiOpen = false
     private var pillX = -1
@@ -178,10 +181,17 @@ class KeyboardView(context: Context) : LinearLayout(context) {
      * height. Shift/symbols state lives in fields, so layers survive.
      */
     fun refreshRowHeights() {
-        // Rotation resets to keys; the panels are transient full-area faces.
-        clipboardOpen = false
-        emojiOpen = false
+        // Spurious resizes (PiP, fullscreen toggle) must not kill the panel:
+        // it stays, still exactly keyboard-sized. A real rotation returns
+        // to keys.
+        val orientation = resources.configuration.orientation
+        if (orientation != lastOrientation) {
+            lastOrientation = orientation
+            clipboardOpen = false
+            emojiOpen = false
+        }
         rebuildKeys()
+        if (clipboardOpen) syncClipboardPanelHeight()
     }
 
     /** Clears every key highlight and drops gap gestures; safe when idle. */
@@ -257,13 +267,16 @@ class KeyboardView(context: Context) : LinearLayout(context) {
 
     fun isMinimized(): Boolean = minimized
 
-    /** Clipboard grid replaces the key rows; the top bar stays visible. */
+    /** Clipboard grid replaces the whole keyboard (keys + top bar). */
     fun showClipboardPanel(items: List<String>) {
         if (minimized) return
         clearKeyPresses()
+        // The bar is still measured on screen: cache it for panel sizing.
+        (topBar?.measuredHeight ?: 0).takeIf { it > 0 }?.let { lastTopBarHeightPx = it }
         clipboardOpen = true
         emojiOpen = false
         clipboardGrid?.setItems(items)
+        syncClipboardPanelHeight()
         syncMinimizedVisibility()
     }
 
@@ -318,6 +331,29 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         lp.height = (resources.displayMetrics.heightPixels * EMOJI_PANEL_FRACTION).toInt()
         lp.weight = 0f
         grid.layoutParams = lp
+    }
+
+    /**
+     * Sizes the panel to the real keyboard height: rows + bar + padding.
+     * Never the window height, which overshoots, and never cached pixels,
+     * which go stale on rotation.
+     */
+    private fun syncClipboardPanelHeight() {
+        val grid = clipboardGrid ?: return
+        val lp = grid.layoutParams as? LayoutParams ?: return
+        lp.height = keyboardHeightPx()
+        lp.weight = 0f
+        grid.layoutParams = lp
+    }
+
+    /** Keyboard-sized by construction, correct in every orientation. */
+    private fun keyboardHeightPx(): Int {
+        // Keys carry 2dp top+bottom margins inside each row.
+        val rowsPx = KEY_ROW_COUNT * (dp(keyRowHeightDp()) + dp(2) * 2)
+        val barPx = lastTopBarHeightPx.takeIf { it > 0 }
+            ?: (topBar?.measuredHeight ?: 0).takeIf { it > 0 }
+            ?: dp(EST_TOPBAR_HEIGHT_DP)
+        return rowsPx + barPx + paddingTop + paddingBottom
     }
 
     fun setMinimizeOrientation(value: MinimizePolicy.Orientation) {
@@ -818,6 +854,8 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         private const val GAP_STALE_MS = 3000L
         /** Emoji panel height as a screen fraction: keyboard-sized, never full-screen. */
         private const val EMOJI_PANEL_FRACTION = 0.5f
+        /** Top-bar height fallback for panel sizing, used only before first measure. */
+        private const val EST_TOPBAR_HEIGHT_DP = 48
         // Letters-only bump for visibility (+2sp over the shared label size).
         // Numbers, symbols (?123 layer), comma/period use KEY_LABEL_SP;
         // modifiers (?123/ABC, Shift, Backspace, Enter) use
