@@ -179,6 +179,9 @@ Planned blocks (rename if you must, but keep the map true):
 - AuthResponse: /v1/auth/google model + pure org.json parser + error detail (unit tested)
 - AuthCrypto: pure AES-GCM codec used by AuthStore (JVM-tested, no Android imports)
 - TokenProvider: process-wide single-flight valid-access-token + silent refresh owner (in `settings/`)
+- ConsentActivity: one-time per-account data-consent prompt before Home (collect preselected; PATCH /v1/me/consent; failure stays OFF, unmarked, re-asks next start) (in `settings/`)
+- ConsentGate: prompt-or-skip decision from per-account seen flag + cached server `consent_updated_at` (pure Kotlin, unit tested, in `settings/`)
+- DataDeletion: DELETE /v1/me/data marking reply (`deletion_requested`) + request-received message (pure Kotlin, unit tested, in `settings/`); HomeActivity Settings tab owns the consent toggle + small Delete my data confirm (no account delete)
 
 11. Invoke the `security-fixer` subagent to audit and automatically fix security issues before declaring the feature complete.
 

@@ -332,7 +332,8 @@ class MainActivity : AppCompatActivity() {
             finish()
             return
         }
-        startActivity(Intent(this, HomeActivity::class.java))
+        // Tour already seen in an earlier run: consent still gates Home once.
+        startActivity(ConsentActivity.beforeHomeIntent(this))
         finish()
     }
 

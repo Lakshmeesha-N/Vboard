@@ -101,6 +101,13 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     /** Strip status state: one message at a time, auto-expires, never blocks typing. */
     private var stripStatusActive = false
     private var stripIsOffline = false
+    /** Tap action for a later send failure; null means tap only dismisses. */
+    private var stripRetry: (() -> Unit)? = null
+    /** Failed voice send retained in RAM for the one strip Retry tap. */
+    private var retryWav: ByteArray? = null
+    private var retryContextText = ""
+    /** Failed agent content retained for the one strip Retry tap. */
+    private var retryAgentContent: String? = null
     private val stripHandler = Handler(Looper.getMainLooper())
     private val stripExpiry = Runnable { clearStripStatus() }
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -241,6 +248,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         updateSuggestions()
         keyboardView?.hideEmojiPanel()
         clearStripStatus()
+        clearRetryVoice()
+        clearRetryAgent()
         startClipboardCapture()
         maybeShowClipChip()
         syncMinimizedState()
@@ -292,6 +301,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         keyboardView?.hideEmojiPanel()
         dismissClipChip()
         clearStripStatus()
+        clearRetryVoice()
+        clearRetryAgent()
         clearUndo()
         keyboardView?.showIdleBar()
     }
@@ -302,6 +313,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         stopClipboardCapture()
         clipboardStore.clear()
         clearPendingWav()
+        clearRetryVoice()
+        clearRetryAgent()
         stripHandler.removeCallbacks(stripExpiry)
         stripStatusActive = false
         stripIsOffline = false
@@ -336,6 +349,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         dismissClipChip()
         // Any keypress dismisses a strip message (10s expiry is the fallback).
         clearStripStatus()
+        clearRetryVoice()
+        clearRetryAgent()
         editor?.commitText(text)
         // Gboard-like: typing space after ". " arms one-shot shift.
         if (text == " ") maybeAutoCapitalize()
@@ -469,6 +484,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         snapshotFull = full
         dismissClipChip()
         clearStripStatus()
+        retryAgentContent = full
         keyboardView?.showAgentWorkingBar()
         sendAgentToBackend(store(), full)
     }
@@ -923,6 +939,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             return
         }
         pendingWav = wav
+        // Retained (zeroed on clear) only for the one strip Retry tap.
+        clearRetryVoice()
+        retryWav = wav.copyOf()
         val store = store()
         if (!store.hasLanguages()) {
             cancelStream()
@@ -947,6 +966,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         val contextText = capContextText(full)
         keyboardView?.showProcessingBar()
         pendingContextText = contextText
+        retryContextText = contextText
         val runner = streamRunner
         streamRunner = null
         if (runner != null && runner.finish()) {
@@ -957,6 +977,16 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             // single POST retry path doubles as the plain fallback.
             runner?.cancel()
             sendToBackend(store, contextText)
+        }
+    }
+
+    /** Source app package for the backend `app` field; null below API 31. Never logged. */
+    private fun currentAppName(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return try {
+            currentInputEditorInfo?.packageName
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -981,20 +1011,13 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
             val full = editor?.readFullText(inputType, ContextPolicy.CONTEXT_MAX_CHARS)
             val boxText = if (full != null && full.reliable) capContextText(full) else ""
-            val appName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                try {
-                    currentInputEditorInfo?.packageName
-                } catch (_: Exception) {
-                    null
-                }
-            } else {
-                null
-            }
+            val appName = currentAppName()
             val startJson = StreamMessages.buildStart(
                 deviceId = store.getDeviceId(),
                 languages = store.getLanguagesCsv(),
                 boxText = boxText,
                 app = appName,
+                isPasswordField = ContextPolicy.isPasswordInputType(inputType),
             )
             val runner = VoiceStreamRunner(
                 serviceScope,
@@ -1109,14 +1132,20 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         usageCache ?: HomeCacheStore(this).also { usageCache = it }
 
     /**
-     * One strip message at a time: short text, auto-expires after a few
-     * seconds (offline text also clears as soon as internet returns).
-     * No retry loops; typing is never blocked. Never stacked, never a toast.
+     * One strip message at a time, auto-expires in 10s (offline text also
+     * clears as soon as internet returns). "No internet" is start-only;
+     * later send failures show "Retry" and tap retries once. Typing is
+     * never blocked. Never stacked, never a toast.
      */
-    private fun showStripError(text: String, offline: Boolean = false) {
+    private fun showStripError(
+        text: String,
+        retry: (() -> Unit)? = null,
+        offline: Boolean = false,
+    ) {
         if (minimized) return
         stripStatusActive = true
         stripIsOffline = offline
+        stripRetry = retry
         stripHandler.removeCallbacks(stripExpiry)
         stripHandler.postDelayed(stripExpiry, STRIP_STATUS_MS)
         keyboardView?.showStripStatus(text)
@@ -1126,11 +1155,53 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         stripHandler.removeCallbacks(stripExpiry)
         stripStatusActive = false
         stripIsOffline = false
+        stripRetry = null
         keyboardView?.clearStripStatus()
     }
 
     override fun onStripStatusTap() {
+        val retry = stripRetry
         clearStripStatus()
+        retry?.invoke()
+    }
+
+    private fun clearRetryVoice() {
+        val wav = retryWav
+        retryWav = null
+        retryContextText = ""
+        if (wav != null) Arrays.fill(wav, 0)
+    }
+
+    private fun clearRetryAgent() {
+        retryAgentContent = null
+    }
+
+    /** One manual retry of the last voice send; failure shows "Retry" again. */
+    private fun retryLastVoice() {
+        if (recording || sending) return
+        val wav = retryWav ?: return
+        if (passwordBlocked()) return
+        if (!sessionAllowsNetwork()) {
+            toast(MSG_SIGN_IN_REQUIRED)
+            openSetup()
+            return
+        }
+        pendingWav = wav.copyOf()
+        sendToBackend(store(), retryContextText)
+    }
+
+    /** One manual retry of the last cleanup send; failure shows "Retry" again. */
+    private fun retryLastAgent() {
+        if (recording || sending) return
+        val content = retryAgentContent ?: return
+        if (passwordBlocked()) return
+        if (!sessionAllowsNetwork()) {
+            toast(MSG_SIGN_IN_REQUIRED)
+            openSetup()
+            return
+        }
+        snapshotFull = content
+        sendAgentToBackend(store(), content)
     }
 
     /**
@@ -1184,6 +1255,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         }
         val languages = store.getLanguagesCsv().orEmpty()
         val deviceId = store.getDeviceId()
+        val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
+        val isPasswordField = ContextPolicy.isPasswordInputType(inputType)
+        val appName = currentAppName()
         // TEMPORARY debug: numbers and class names only, never user text.
         val uri = Uri.parse(url)
         Log.d(TAG, "send wavBytes=" + wav.size + " host=" + uri.host + " port=" + uri.port)
@@ -1193,7 +1267,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             val started = SystemClock.elapsedRealtime()
             val outcome: SendOutcome = try {
                 val res = withContext(Dispatchers.IO) {
-                    sendProcessWithAuth(client, wav, languages, contextText, deviceId)
+                    sendProcessWithAuth(client, wav, languages, contextText, deviceId, isPasswordField, appName)
                 }
                 if (res == null) {
                     SendOutcome.SignInRequired
@@ -1213,8 +1287,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             sendJob = null
             when (outcome) {
                 is SendOutcome.Done -> applyVoiceResult(outcome.code, outcome.response)
-                SendOutcome.Failed -> showStripError(MSG_NO_INTERNET, offline = true)
-                SendOutcome.SignInRequired -> toast(MSG_SIGN_IN_REQUIRED)
+                // Later failure: never "No internet" (start-only); Retry instead.
+                SendOutcome.Failed -> showStripError(MSG_RETRY, ::retryLastVoice)
+                SendOutcome.SignInRequired -> {
+                    clearRetryVoice()
+                    toast(MSG_SIGN_IN_REQUIRED)
+                }
             }
             // A newer recording owns the pill; don't clobber it.
             if (!recording) keyboardView?.showIdleBar()
@@ -1231,9 +1309,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         // mid-round-trip; the audio for this result stays out of the box.
         if (code == 200 && resp?.action != null && passwordBlocked()) return
         if (code >= 500) {
-            showStripError(MSG_SEND_FAILED)
+            showStripError(MSG_RETRY, ::retryLastVoice)
             return
         }
+        clearRetryVoice()
         when {
             code != 200 || resp == null ->
                 showStripError(MSG_BAD_RECORDING)
@@ -1350,8 +1429,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             when (outcome) {
                 is AgentOutcome.Done -> {
                     if (outcome.code >= 500) {
-                        showStripError(MSG_SEND_FAILED)
+                        showStripError(MSG_RETRY, ::retryLastAgent)
                     } else {
+                        clearRetryAgent()
                         when {
                             outcome.code == 422 -> showStripError(outcome.errorDetail ?: MSG_AGENT_FAILED)
                             outcome.code != 200 || outcome.response == null ->
@@ -1361,8 +1441,11 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
                         }
                     }
                 }
-                AgentOutcome.Failed -> showStripError(MSG_NO_INTERNET, offline = true)
-                AgentOutcome.SignInRequired -> toast(MSG_SIGN_IN_REQUIRED)
+                AgentOutcome.Failed -> showStripError(MSG_RETRY, ::retryLastAgent)
+                AgentOutcome.SignInRequired -> {
+                    clearRetryAgent()
+                    toast(MSG_SIGN_IN_REQUIRED)
+                }
             }
             // A newer recording owns the pill; don't clobber it.
             if (!recording) keyboardView?.showIdleBar()
@@ -1470,13 +1553,21 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         languages: String,
         contextText: String,
         deviceId: String,
+        isPasswordField: Boolean,
+        app: String?,
     ): BackendClient.Result? {
         var bearer = tokens().validAccessToken() ?: return null
-        var res = client.processAudio(wav, languages, contextText, deviceId, bearer)
+        var res = client.processAudio(
+            wav, languages, contextText, deviceId,
+            isPasswordField = isPasswordField, app = app, bearer = bearer,
+        )
         if (res.httpCode == 401) {
             if (tokens().refreshNow() !is TokenProvider.RefreshOutcome.Success) return null
             bearer = tokens().validAccessToken() ?: return null
-            res = client.processAudio(wav, languages, contextText, deviceId, bearer)
+            res = client.processAudio(
+                wav, languages, contextText, deviceId,
+                isPasswordField = isPasswordField, app = app, bearer = bearer,
+            )
             if (res.httpCode == 401) return null
         }
         return res
@@ -1563,7 +1654,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         /** Strip auto-dismiss: 10s, next keypress, or reconnect (offline). */
         private const val STRIP_STATUS_MS = 10_000L
         private const val MSG_NO_INTERNET = "No internet"
-        private const val MSG_SEND_FAILED = "Couldn't send."
+        private const val MSG_RETRY = "Retry"
         private const val MSG_BAD_RECORDING = "Couldn't use that recording. Try again."
         private const val MSG_INSERTED = "Inserted"
         private const val MSG_INSERTED_FALLBACK = "Inserted from transcript."

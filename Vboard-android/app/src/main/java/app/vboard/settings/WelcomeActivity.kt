@@ -77,19 +77,19 @@ class WelcomeActivity : AppCompatActivity() {
 
     /** Post-login router: cached state decides, never waits on the network. */
     private fun showLoggedIn() {
-        val target = when (
-            HomeRouter.decide(auth.isLoggedIn(), SetupCheck.isComplete(this))
-        ) {
+        val route = HomeRouter.decide(auth.isLoggedIn(), SetupCheck.isComplete(this))
+        val intent = when (route) {
             HomeRouter.Route.WELCOME -> null
-            HomeRouter.Route.SETUP -> MainActivity::class.java
-            HomeRouter.Route.HOME -> HomeActivity::class.java
+            HomeRouter.Route.SETUP -> Intent(this, MainActivity::class.java)
+            // Consent (if this account never answered) sits before Home.
+            HomeRouter.Route.HOME -> ConsentActivity.beforeHomeIntent(this)
         }
-        if (target == null) {
+        if (intent == null) {
             auth.clear()
             showWelcome()
             return
         }
-        startActivity(Intent(this, target))
+        startActivity(intent)
         finish()
     }
 

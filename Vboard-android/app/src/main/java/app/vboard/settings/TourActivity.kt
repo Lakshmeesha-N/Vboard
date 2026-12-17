@@ -109,7 +109,8 @@ class TourActivity : AppCompatActivity() {
 
     private fun finishTour() {
         if (!store.hasSeenTour()) store.setTourSeen()
-        startActivity(Intent(this, HomeActivity::class.java))
+        // Consent sits between the tour and Home (tour Skip only skips the tour).
+        startActivity(ConsentActivity.beforeHomeIntent(this))
         finish()
     }
 

@@ -1,6 +1,7 @@
 package app.vboard.settings
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
@@ -9,7 +10,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -65,6 +68,12 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var planValue: TextView
     private lateinit var versionValue: TextView
     private lateinit var logoutButton: Button
+    private lateinit var trainingConsentSwitch: SwitchCompat
+    private lateinit var deleteMyDataButton: Button
+    private lateinit var dataStatusView: TextView
+    private var consentSaving = false
+    private var syncingConsentSwitch = false
+    private var deleteInFlight = false
     private lateinit var tabHome: LinearLayout
     private lateinit var tabSettings: LinearLayout
     private lateinit var tabHomeIcon: ImageView
@@ -262,12 +271,160 @@ class HomeActivity : AppCompatActivity() {
 
         accountName.text = snapshot?.name?.ifBlank { null } ?: auth.getUserName().orEmpty()
         accountEmail.text = snapshot?.email?.ifBlank { null } ?: auth.getUserEmail().orEmpty()
+        if (!consentSaving) {
+            setConsentSwitch(snapshot?.trainingConsent ?: false)
+        }
         languagesSummary.text = store.getLanguages().joinToString(", ")
         planValue.text = HomeData.planLabel(plan)
         versionValue.text = BuildConfig.VERSION_NAME
     }
 
     // ---- actions ----
+
+    /** Programmatic switch sync; never fires the toggle handler. */
+    private fun setConsentSwitch(value: Boolean) {
+        syncingConsentSwitch = true
+        trainingConsentSwitch.isChecked = value
+        syncingConsentSwitch = false
+    }
+
+    private fun showDataStatus(message: String?) {
+        if (message == null) {
+            dataStatusView.visibility = View.GONE
+        } else {
+            dataStatusView.text = message
+            dataStatusView.visibility = View.VISIBLE
+        }
+    }
+
+    private fun updateCachedConsent(value: Boolean) {
+        val cached = cache.load() ?: return
+        cache.save(cached.copy(trainingConsent = value))
+    }
+
+    /** Pessimistic toggle: disabled while saving; failure reverts + message. */
+    private fun onConsentToggled(desired: Boolean) {
+        if (consentSaving || syncingConsentSwitch) return
+        consentSaving = true
+        trainingConsentSwitch.isEnabled = false
+        showDataStatus(null)
+        uiScope.launch {
+            val saved = patchConsentWithRetry(desired)
+            consentSaving = false
+            trainingConsentSwitch.isEnabled = true
+            if (saved) {
+                store.setConsentSeen(auth.getUserId())
+                updateCachedConsent(desired)
+                setConsentSwitch(desired)
+                refresh(force = true)
+            } else {
+                setConsentSwitch(!desired)
+                showDataStatus("Couldn't save your change. Try again.")
+            }
+        }
+    }
+
+    private suspend fun patchConsentWithRetry(choice: Boolean): Boolean {
+        val token = tokens.validAccessToken() ?: return false
+        val client = BackendClient(store.getBackendUrl())
+        activeClient = client
+        try {
+            var result = withContext(Dispatchers.IO) {
+                try {
+                    client.patchConsent(token, choice)
+                } catch (_: IOException) {
+                    null
+                } catch (_: Exception) {
+                    null
+                }
+            } ?: return false
+            if (result.httpCode == 401) {
+                if (tokens.refreshNow() !is TokenProvider.RefreshOutcome.Success) return false
+                val retryToken = tokens.validAccessToken() ?: return false
+                result = withContext(Dispatchers.IO) {
+                    try {
+                        client.patchConsent(retryToken, choice)
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: Exception) {
+                        null
+                    }
+                } ?: return false
+            }
+            return result.httpCode in 200..299
+        } finally {
+            if (activeClient === client) activeClient = null
+        }
+    }
+
+    private fun onDeleteMyDataClick() {
+        if (deleteInFlight) return
+        AlertDialog.Builder(this)
+            .setTitle("Delete my data")
+            .setMessage("All this will be deleted within 14 days. Consent will be set to OFF. This can't be undone.")
+            .setPositiveButton("Delete") { _, _ -> deleteMyData() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun deleteMyData() {
+        if (deleteInFlight) return
+        deleteInFlight = true
+        deleteMyDataButton.isEnabled = false
+        showDataStatus("Deleting your data...")
+        uiScope.launch {
+            val message = deleteWithRetry()
+            deleteInFlight = false
+            deleteMyDataButton.isEnabled = true
+            if (message == null) {
+                showDataStatus(DataDeletion.MSG_ERROR)
+            } else {
+                showDataStatus(message)
+                // Backend turns consent off on delete; mirror it locally.
+                updateCachedConsent(false)
+                setConsentSwitch(false)
+                refresh(force = true)
+            }
+        }
+    }
+
+    /** Null = any error (never a fake success); otherwise the result message. */
+    private suspend fun deleteWithRetry(): String? {
+        val token = tokens.validAccessToken() ?: return null
+        val client = BackendClient(store.getBackendUrl())
+        activeClient = client
+        try {
+            var result = withContext(Dispatchers.IO) {
+                try {
+                    client.deleteMyData(token)
+                } catch (_: IOException) {
+                    null
+                } catch (_: Exception) {
+                    null
+                }
+            } ?: return null
+            if (result.httpCode == 401) {
+                if (tokens.refreshNow() !is TokenProvider.RefreshOutcome.Success) {
+                    return null
+                }
+                val retryToken = tokens.validAccessToken() ?: return null
+                result = withContext(Dispatchers.IO) {
+                    try {
+                        client.deleteMyData(retryToken)
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: Exception) {
+                        null
+                    }
+                } ?: return null
+            }
+            if (result.httpCode != 200) return null
+            if (!DataDeletion.isDeletionRequested(result.body)) return null
+            return DataDeletion.MSG_REQUESTED
+        } finally {
+            if (activeClient === client) activeClient = null
+        }
+    }
 
     private fun onLogout() {
         val bearer = auth.accessToken
@@ -327,6 +484,9 @@ class HomeActivity : AppCompatActivity() {
         planValue = findViewById(R.id.row_plan_value)
         versionValue = findViewById(R.id.row_version_value)
         logoutButton = findViewById(R.id.btn_logout)
+        trainingConsentSwitch = findViewById(R.id.switch_training_consent)
+        deleteMyDataButton = findViewById(R.id.btn_delete_my_data)
+        dataStatusView = findViewById(R.id.tv_data_status)
         tabHome = findViewById(R.id.tab_home)
         tabSettings = findViewById(R.id.tab_settings)
         tabHomeIcon = findViewById(R.id.tab_home_icon)
@@ -340,6 +500,10 @@ class HomeActivity : AppCompatActivity() {
             startActivity(Intent(this, LanguagesActivity::class.java))
         }
         logoutButton.setOnClickListener { onLogout() }
+        trainingConsentSwitch.setOnCheckedChangeListener { _, isChecked ->
+            onConsentToggled(isChecked)
+        }
+        deleteMyDataButton.setOnClickListener { onDeleteMyDataClick() }
     }
 
     private fun styleStatic() {
@@ -351,6 +515,7 @@ class HomeActivity : AppCompatActivity() {
         findViewById<LinearLayout>(R.id.row_languages_box).background = cardBackground()
         findViewById<LinearLayout>(R.id.row_plan).background = cardBackground()
         findViewById<LinearLayout>(R.id.row_version).background = cardBackground()
+        findViewById<LinearLayout>(R.id.row_privacy).background = cardBackground()
         badgeView.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(8).toFloat()
@@ -363,6 +528,16 @@ class HomeActivity : AppCompatActivity() {
         }
         logoutButton.backgroundTintList = null
         logoutButton.setTextColor(color(R.color.setup_ivory))
+        // Small text-style delete entry (no border box, like a link).
+        deleteMyDataButton.background = null
+        deleteMyDataButton.backgroundTintList = null
+        deleteMyDataButton.setTextColor(color(R.color.setup_error))
+        trainingConsentSwitch.thumbTintList =
+            ColorStateList.valueOf(color(R.color.setup_ivory))
+        trainingConsentSwitch.trackTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(color(R.color.setup_done_fill), color(R.color.setup_card)),
+        )
     }
 
     private fun cardBackground(): GradientDrawable {

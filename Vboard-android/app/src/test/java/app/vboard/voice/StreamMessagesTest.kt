@@ -17,6 +17,15 @@ class StreamMessagesTest {
         assertEquals("Kannada,English", json.getString("languages"))
         assertEquals("hello", json.getString("box_text"))
         assertEquals("com.example", json.getString("app"))
+        assertFalse(json.getBoolean("is_password_field"))
+    }
+
+    @Test
+    fun buildStartPasswordFieldFlag() {
+        val json = JSONObject(
+            StreamMessages.buildStart("dev-1", "Kannada,English", "hello", "com.example", isPasswordField = true),
+        )
+        assertTrue(json.getBoolean("is_password_field"))
     }
 
     @Test

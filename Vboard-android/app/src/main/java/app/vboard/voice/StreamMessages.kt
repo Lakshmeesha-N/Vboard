@@ -23,11 +23,18 @@ object StreamMessages {
      * Blank `languages`/`app` become JSON null, which the backend reads as
      * None (same as absent). `device_id`/`languages` mirror POST /v1/process.
      */
-    fun buildStart(deviceId: String, languages: String?, boxText: String, app: String?): String {
+    fun buildStart(
+        deviceId: String,
+        languages: String?,
+        boxText: String,
+        app: String?,
+        isPasswordField: Boolean = false,
+    ): String {
         val root = JSONObject()
         root.put("type", "start")
         root.put("device_id", deviceId)
         root.put("box_text", boxText)
+        root.put("is_password_field", isPasswordField)
         if (languages.isNullOrBlank()) root.put("languages", JSONObject.NULL)
         else root.put("languages", languages)
         if (app.isNullOrBlank()) root.put("app", JSONObject.NULL)

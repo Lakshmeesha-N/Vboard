@@ -67,6 +67,15 @@ class SettingsStore(context: Context) {
         prefs.edit { putBoolean(KEY_TOUR_SEEN, true) }
     }
 
+    /** Consent prompt seen for this account (keyed by user id, never logged). */
+    fun hasSeenConsent(userId: String?): Boolean =
+        !userId.isNullOrBlank() && prefs.getBoolean(KEY_CONSENT_SEEN_PREFIX + userId, false)
+
+    fun setConsentSeen(userId: String?) {
+        if (userId.isNullOrBlank()) return
+        prefs.edit { putBoolean(KEY_CONSENT_SEEN_PREFIX + userId, true) }
+    }
+
     fun isMinimized(): Boolean = prefs.getBoolean(KEY_MINIMIZED, false)
 
     fun setMinimized(value: Boolean) {
@@ -123,6 +132,7 @@ class SettingsStore(context: Context) {
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_MIC_REQUESTED = "mic_requested"
         const val KEY_TOUR_SEEN = "tour_seen"
+        const val KEY_CONSENT_SEEN_PREFIX = "consent_seen_"
         const val KEY_MINIMIZED = "minimized"
         const val KEY_MINIMIZE_X = "minimize_x"
         const val KEY_MINIMIZE_Y = "minimize_y"

@@ -34,6 +34,9 @@ class AuthStore(context: Context) {
 
     fun isLoggedIn(): Boolean = prefs.contains(KEY_USER_ID)
 
+    /** Stored account id (never logged); null when logged out. */
+    fun getUserId(): String? = prefs.getString(KEY_USER_ID, null)
+
     fun getUserName(): String? = prefs.getString(KEY_USER_NAME, null)
 
     fun getUserEmail(): String? = prefs.getString(KEY_USER_EMAIL, null)
