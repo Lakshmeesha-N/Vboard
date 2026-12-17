@@ -247,7 +247,9 @@ class TopBarView @JvmOverloads constructor(
         idleRow.visibility = VISIBLE
         pill.visibility = GONE
         agentRow.visibility = GONE
-        strip.clear()
+        // A live status (offline/limit) owns the strip until it expires;
+        // send completion lands here right after showing it.
+        if (!strip.isStatusShown()) strip.clear()
         syncMiddle()
         stopTimer()
         setPillEnabled(true)

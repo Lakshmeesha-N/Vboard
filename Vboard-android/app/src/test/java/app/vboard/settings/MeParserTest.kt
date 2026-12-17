@@ -12,7 +12,7 @@ class MeParserTest {
           "user": {"id": "u1", "email": "a@example.com", "name": "Aarav Sharma"},
           "plan": "free",
           "voice": {"words_used": 1240, "words_limit": 2000, "resets_at": "2025-01-06T00:00:00+05:30"},
-          "cleanup": {"used": 12, "limit": 500},
+          "cleanup": {"used": 12, "limit": 500, "resets_at": "2025-01-06T00:00:00+05:30"},
           "streak_days": 5
         }
     """.trimIndent()
@@ -31,6 +31,7 @@ class MeParserTest {
         assertEquals("2025-01-06T00:00:00+05:30", s.resetsAt)
         assertEquals(12L, s.cleanupUsed)
         assertEquals(500L, s.cleanupLimit)
+        assertEquals("2025-01-06T00:00:00+05:30", s.cleanupResetsAt)
         assertEquals(5L, s.streakDays)
     }
 
@@ -65,6 +66,7 @@ class MeParserTest {
             resetsAt = "2025-01-06T00:00:00+05:30",
             cleanupUsed = 1L,
             cleanupLimit = 50L,
+            cleanupResetsAt = "2025-01-06T00:00:00+05:30",
             streakDays = 3L,
             fetchedAtMs = 123456789L,
         )

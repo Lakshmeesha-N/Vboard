@@ -79,4 +79,59 @@ object HomeData {
         }
         return "Resets $weekday, $time"
     }
+
+    /** True when a usage counter has reached a positive limit. */
+    fun isAtLimit(used: Long, limit: Long): Boolean = limit > 0L && used >= limit
+
+    /** "<kind> limit reached. Resets Monday, 12:00 AM.", degrading gracefully. */
+    fun limitMessage(kind: String, resetsAt: String?): String {
+        val reset = resetLine(resetsAt)
+        return if (reset != null) "$kind limit reached. $reset." else "$kind limit reached."
+    }
+
+    /**
+     * Voice period label from the reset date: a reset tomorrow (prevailing
+     * wall-date math only, offset taken as-is) reads Daily, anything further
+     * Weekly. [todayMs] is injectable for tests.
+     */
+    fun voicePeriodLabel(resetsAt: String?, todayMs: Long = System.currentTimeMillis()): String {
+        val match = resetsAt?.let { RESET_RE.find(it) } ?: return "Weekly"
+        val (year, month, day) = match.destructured
+        return try {
+            fun midnight(ms: Long): Long {
+                val c = Calendar.getInstance().apply { timeInMillis = ms }
+                c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0)
+                c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+                return c.timeInMillis
+            }
+            val reset = Calendar.getInstance().apply {
+                isLenient = false
+                set(year.toInt(), month.toInt() - 1, day.toInt(), 0, 0, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val days = ((midnight(reset) - midnight(todayMs)) / DAY_MS).toInt()
+            if (days <= 1) "Daily" else "Weekly"
+        } catch (_: Exception) {
+            "Weekly"
+        }
+    }
+
+    /** Full mic-tap limit line; null while usable (unknown limit = usable). */
+    fun voiceLimitMessage(
+        used: Long,
+        limit: Long,
+        resetsAt: String?,
+        todayMs: Long = System.currentTimeMillis(),
+    ): String? {
+        if (!isAtLimit(used, limit)) return null
+        return limitMessage(voicePeriodLabel(resetsAt, todayMs), resetsAt)
+    }
+
+    /** Full cleanup-tap limit line; null while usable. */
+    fun cleanupLimitMessage(used: Long, limit: Long, resetsAt: String?): String? {
+        if (!isAtLimit(used, limit)) return null
+        return limitMessage("Cleanup", resetsAt)
+    }
+
+    private const val DAY_MS = 86_400_000L
 }

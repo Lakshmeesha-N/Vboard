@@ -102,4 +102,54 @@ class HomeDataTest {
         assertNull(HomeData.resetWeekday(""))
         assertNull(HomeData.resetWeekday("not a date"))
     }
+
+    @Test
+    fun limitMessage_voiceAndCleanupStaySeparate() {
+        assertEquals(
+            "Weekly limit reached. Resets Monday, 12:00 AM.",
+            HomeData.limitMessage("Weekly", "2025-01-06T00:00:00+05:30"),
+        )
+        assertEquals(
+            "Daily limit reached. Resets Tuesday, 12:00 AM.",
+            HomeData.limitMessage("Daily", "2025-01-07T00:00:00+05:30"),
+        )
+        assertEquals(
+            "Cleanup limit reached. Resets Monday, 12:00 AM.",
+            HomeData.limitMessage("Cleanup", "2025-01-06T00:00:00+05:30"),
+        )
+        assertEquals("Cleanup limit reached.", HomeData.limitMessage("Cleanup", ""))
+    }
+
+    @Test
+    fun voiceLimitMessage_nullUntilAtLimit() {
+        // 2024-12-30 local noon: reset (Jan 6) is a week away -> Weekly.
+        val dec30 = java.util.Calendar.getInstance().apply { set(2024, 11, 30, 12, 0, 0) }.timeInMillis
+        assertNull(HomeData.voiceLimitMessage(99L, 100L, "2025-01-06T00:00:00", dec30))
+        assertNull(HomeData.voiceLimitMessage(100L, 0L, "2025-01-06T00:00:00", dec30))
+        assertEquals(
+            "Weekly limit reached. Resets Monday, 12:00 AM.",
+            HomeData.voiceLimitMessage(100L, 100L, "2025-01-06T00:00:00", dec30),
+        )
+    }
+
+    @Test
+    fun voicePeriodLabel_tomorrowIsDailyFurtherIsWeekly() {
+        // 2025-01-06 (Mon) seen from 2025-01-05: tomorrow -> Daily.
+        // Seen from 2024-12-30: a week away -> Weekly. Dates only, local Calendar.
+        val jan5 = java.util.Calendar.getInstance().apply { set(2025, 0, 5, 12, 0, 0) }.timeInMillis
+        val dec30 = java.util.Calendar.getInstance().apply { set(2024, 11, 30, 12, 0, 0) }.timeInMillis
+        assertEquals("Daily", HomeData.voicePeriodLabel("2025-01-06T00:00:00", jan5))
+        assertEquals("Weekly", HomeData.voicePeriodLabel("2025-01-06T00:00:00", dec30))
+        assertEquals("Weekly", HomeData.voicePeriodLabel(null, jan5))
+    }
+
+    @Test
+    fun cleanupLimitMessage_nullUntilAtLimit() {
+        assertNull(HomeData.cleanupLimitMessage(4L, 5L, "2025-01-06T00:00:00"))
+        assertEquals(
+            "Cleanup limit reached. Resets Monday, 12:00 AM.",
+            HomeData.cleanupLimitMessage(5L, 5L, "2025-01-06T00:00:00"),
+        )
+        assertEquals("Cleanup limit reached.", HomeData.cleanupLimitMessage(5L, 5L, ""))
+    }
 }

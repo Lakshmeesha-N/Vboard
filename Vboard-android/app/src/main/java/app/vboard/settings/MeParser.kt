@@ -17,6 +17,7 @@ data class UsageSnapshot(
     val resetsAt: String = "",
     val cleanupUsed: Long = 0L,
     val cleanupLimit: Long = 0L,
+    val cleanupResetsAt: String = "",
     val streakDays: Long = 0L,
     val fetchedAtMs: Long = 0L,
 )
@@ -42,6 +43,7 @@ object MeParser {
             resetsAt = voice?.optString("resets_at").orEmpty(),
             cleanupUsed = cleanup?.optLong("used") ?: 0L,
             cleanupLimit = cleanup?.optLong("limit") ?: 0L,
+            cleanupResetsAt = cleanup?.optString("resets_at").orEmpty(),
             streakDays = root.optLong("streak_days"),
         )
     }
@@ -56,6 +58,7 @@ object MeParser {
         .put("resets_at", snapshot.resetsAt)
         .put("cleanup_used", snapshot.cleanupUsed)
         .put("cleanup_limit", snapshot.cleanupLimit)
+        .put("cleanup_resets_at", snapshot.cleanupResetsAt)
         .put("streak_days", snapshot.streakDays)
         .put("fetched_at", snapshot.fetchedAtMs)
         .toString()
@@ -74,6 +77,7 @@ object MeParser {
                 resetsAt = o.optString("resets_at"),
                 cleanupUsed = o.optLong("cleanup_used"),
                 cleanupLimit = o.optLong("cleanup_limit"),
+                cleanupResetsAt = o.optString("cleanup_resets_at"),
                 streakDays = o.optLong("streak_days"),
                 fetchedAtMs = o.optLong("fetched_at"),
             )

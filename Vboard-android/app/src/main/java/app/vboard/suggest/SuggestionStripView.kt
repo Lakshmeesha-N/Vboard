@@ -161,7 +161,8 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         return TextView(context).apply {
             gravity = Gravity.CENTER
             setTextColor(STATUS_TEXT_COLOR.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, SUGGESTION_TEXT_SP)
+            // Smaller than suggestions so the full limit line fits on one line.
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, STATUS_TEXT_SP)
             maxLines = 1
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -293,6 +294,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         private const val CLIP_ICON_GAP_DP = 6
         /** Status capsule: pale-red text on the dark-red pill. */
         private const val STATUS_TEXT_COLOR = 0xFFFFD7D7
+        private const val STATUS_TEXT_SP = 13f
         private const val STATUS_HPAD_DP = 12
         private const val STATUS_VPAD_DP = 6
     }

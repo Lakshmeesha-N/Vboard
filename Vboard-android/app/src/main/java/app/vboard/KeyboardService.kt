@@ -7,8 +7,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
@@ -93,13 +98,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     /** One-level Undo: full box text saved before an AI insert/rewrite. */
     private var undoText: String? = null
 
-    /** Last failed voice send, retained for one tap-to-retry from the strip. */
-    private var retryWav: ByteArray? = null
-    private var retryContextText = ""
-    /** Last failed agent content, retained for one tap-to-retry. */
-    private var retryAgentContent: String? = null
-    /** Pending strip error retry; null means the strip tap only dismisses. */
-    private var stripRetry: (() -> Unit)? = null
+    /** Strip status state: one message at a time, auto-expires, never blocks typing. */
+    private var stripStatusActive = false
+    private var stripIsOffline = false
+    private val stripHandler = Handler(Looper.getMainLooper())
+    private val stripExpiry = Runnable { clearStripStatus() }
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var usageCache: HomeCacheStore? = null
 
     /** Clipboard history: memory only, survives view recreates, cleared on destroy. */
@@ -127,6 +131,52 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     override fun onCreate() {
         super.onCreate()
         window?.window?.let { WindowCompat.setDecorFitsSystemWindows(it, false) }
+        registerNetworkCallback()
+    }
+
+    /** Internet return dismisses an offline strip message (no retry loops). */
+    private fun registerNetworkCallback() {
+        try {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    stripHandler.post {
+                        if (stripIsOffline) clearStripStatus()
+                    }
+                }
+            }
+            networkCallback = callback
+            manager.registerDefaultNetworkCallback(callback)
+        } catch (_: Exception) {
+            // Teardown must never crash the IME; expiry still dismisses.
+            networkCallback = null
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        try {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)
+                ?.unregisterNetworkCallback(callback)
+        } catch (_: Exception) {
+            // Teardown must never crash the IME.
+        }
+    }
+
+    /** True when a validated internet-capable network is up. Never throws. */
+    private fun isOnline(): Boolean {
+        return try {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return true
+            val network = manager.activeNetwork ?: return false
+            val caps = manager.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } catch (_: Exception) {
+            true
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -155,8 +205,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
                     }
                 },
                 onSuggestions = { words ->
-                    if (words.isEmpty()) keyboardView?.clearSuggestions()
-                    else keyboardView?.showSuggestions(words)
+                    if (!stripStatusActive) {
+                        if (words.isEmpty()) keyboardView?.clearSuggestions()
+                        else keyboardView?.showSuggestions(words)
+                    }
                 },
             ).also { created -> suggestController = created }
             it.setOnSuggestionPick { word -> pickSuggestion(word) }
@@ -189,8 +241,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         updateSuggestions()
         keyboardView?.hideEmojiPanel()
         clearStripStatus()
-        clearRetryVoice()
-        clearRetryAgent()
         startClipboardCapture()
         maybeShowClipChip()
         syncMinimizedState()
@@ -242,8 +292,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         keyboardView?.hideEmojiPanel()
         dismissClipChip()
         clearStripStatus()
-        clearRetryVoice()
-        clearRetryAgent()
         clearUndo()
         keyboardView?.showIdleBar()
     }
@@ -254,9 +302,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         stopClipboardCapture()
         clipboardStore.clear()
         clearPendingWav()
-        clearRetryVoice()
-        clearRetryAgent()
-        stripRetry = null
+        stripHandler.removeCallbacks(stripExpiry)
+        stripStatusActive = false
+        stripIsOffline = false
+        unregisterNetworkCallback()
         serviceScope.cancel()
         keyboardView?.listener = null
         keyboardView?.topBarListener = null
@@ -285,9 +334,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     override fun onText(text: String) {
         clearUndo()
         dismissClipChip()
+        // Any keypress dismisses a strip message (10s expiry is the fallback).
         clearStripStatus()
-        clearRetryVoice()
-        clearRetryAgent()
         editor?.commitText(text)
         // Gboard-like: typing space after ". " arms one-shot shift.
         if (text == " ") maybeAutoCapitalize()
@@ -296,6 +344,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
 
     override fun onBackspace() {
         keyboardView?.clearOneShotShift()
+        clearStripStatus()
         deleteBackwards()
         updateSuggestions()
     }
@@ -312,6 +361,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
 
     override fun onEnter() {
         clearUndo()
+        clearStripStatus()
         val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
         editor?.performEnter(inputType, imeOptions)
         // Fresh line after Enter reads as a sentence start.
@@ -334,6 +384,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     override fun onVoiceClick() {
         if (passwordBlocked()) return
         if (recording) return
+        if (!isOnline()) {
+            showStripError(MSG_NO_INTERNET, offline = true)
+            return
+        }
         if (!hasMicPermission()) {
             toast("Microphone needed for voice. Opening setup.")
             openSetup()
@@ -351,13 +405,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         }
         val limitMsg = voiceLimitMessage()
         if (limitMsg != null) {
-            showStripError(limitMsg, null)
+            showStripError(limitMsg)
             return
         }
         clearPendingWav()
         dismissClipChip()
         clearStripStatus()
-        clearRetryVoice()
         // Stream-first: connect now so mic slices flow live; when the socket
         // never opens the take still records and POSTs at ✓.
         val runner = prepareStream()
@@ -383,11 +436,20 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     override fun onAiClick() {
         if (passwordBlocked()) return
         if (sending || recording) return
+        if (!isOnline()) {
+            showStripError(MSG_NO_INTERNET, offline = true)
+            return
+        }
         val ed = editor ?: return
         val inputType = currentInputEditorInfo?.inputType ?: EditorInfo.TYPE_NULL
         if (!sessionAllowsNetwork()) {
             toast(MSG_SIGN_IN_REQUIRED)
             openSetup()
+            return
+        }
+        val limitMsg = cleanupLimitMessage()
+        if (limitMsg != null) {
+            showStripError(limitMsg)
             return
         }
         val current = ed.readFullText(inputType, ContextPolicy.CONTEXT_MAX_CHARS)
@@ -407,7 +469,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         snapshotFull = full
         dismissClipChip()
         clearStripStatus()
-        retryAgentContent = full
         keyboardView?.showAgentWorkingBar()
         sendAgentToBackend(store(), full)
     }
@@ -597,6 +658,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
     private fun maybeShowClipChip() {
         if (recording || sending) return
         if (minimized) return
+        if (stripStatusActive) return
         // One shot per copy: once shown-then-dismissed, only a different
         // copy event (tracked by ClipTracker) earns the chip again.
         if (chipTracker.isUsed) return
@@ -861,9 +923,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             return
         }
         pendingWav = wav
-        // Retained (zeroed on clear) for one tap-to-retry if the send fails.
-        clearRetryVoice()
-        retryWav = wav.copyOf()
         val store = store()
         if (!store.hasLanguages()) {
             cancelStream()
@@ -888,7 +947,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         val contextText = capContextText(full)
         keyboardView?.showProcessingBar()
         pendingContextText = contextText
-        retryContextText = contextText
         val runner = streamRunner
         streamRunner = null
         if (runner != null && runner.finish()) {
@@ -1051,41 +1109,32 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         usageCache ?: HomeCacheStore(this).also { usageCache = it }
 
     /**
-     * One strip error state: short text, tap retries the last failed send
-     * (or just dismisses when there is nothing to retry). Never stacked,
-     * never a toast.
+     * One strip message at a time: short text, auto-expires after a few
+     * seconds (offline text also clears as soon as internet returns).
+     * No retry loops; typing is never blocked. Never stacked, never a toast.
      */
-    private fun showStripError(text: String, retry: (() -> Unit)?) {
+    private fun showStripError(text: String, offline: Boolean = false) {
         if (minimized) return
-        stripRetry = retry
+        stripStatusActive = true
+        stripIsOffline = offline
+        stripHandler.removeCallbacks(stripExpiry)
+        stripHandler.postDelayed(stripExpiry, STRIP_STATUS_MS)
         keyboardView?.showStripStatus(text)
     }
 
     private fun clearStripStatus() {
-        stripRetry = null
+        stripHandler.removeCallbacks(stripExpiry)
+        stripStatusActive = false
+        stripIsOffline = false
         keyboardView?.clearStripStatus()
     }
 
     override fun onStripStatusTap() {
-        val retry = stripRetry
-        stripRetry = null
-        keyboardView?.clearStripStatus()
-        retry?.invoke()
-    }
-
-    private fun clearRetryVoice() {
-        val wav = retryWav
-        retryWav = null
-        retryContextText = ""
-        if (wav != null) Arrays.fill(wav, 0)
-    }
-
-    private fun clearRetryAgent() {
-        retryAgentContent = null
+        clearStripStatus()
     }
 
     /**
-     * Voice limit from the cached /v1/me snapshot, or null when usable.
+     * Voice limit from the cached snapshot, or null while usable.
      * Unknown cache (never fetched) means usable — the server enforces.
      */
     private fun voiceLimitMessage(): String? {
@@ -1094,35 +1143,21 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         } catch (_: Exception) {
             null
         } ?: return null
-        if (snap.wordsLimit <= 0L || snap.wordsUsed < snap.wordsLimit) return null
-        val day = HomeData.resetWeekday(snap.resetsAt)
-        return if (day != null) "Limit reached. Resets $day." else "Limit reached."
+        return HomeData.voiceLimitMessage(snap.wordsUsed, snap.wordsLimit, snap.resetsAt)
     }
 
-    private fun retryLastVoice() {
-        if (recording || sending) return
-        val wav = retryWav ?: return
-        if (passwordBlocked()) return
-        if (!sessionAllowsNetwork()) {
-            toast(MSG_SIGN_IN_REQUIRED)
-            openSetup()
-            return
-        }
-        pendingWav = wav.copyOf()
-        sendToBackend(store(), retryContextText)
-    }
-
-    private fun retryLastAgent() {
-        if (recording || sending) return
-        val content = retryAgentContent ?: return
-        if (passwordBlocked()) return
-        if (!sessionAllowsNetwork()) {
-            toast(MSG_SIGN_IN_REQUIRED)
-            openSetup()
-            return
-        }
-        snapshotFull = content
-        sendAgentToBackend(store(), content)
+    /** Cleanup limit from the cached snapshot; separate from voice, never mixed. */
+    private fun cleanupLimitMessage(): String? {
+        val snap = try {
+            usage().load()
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return HomeData.cleanupLimitMessage(
+            snap.cleanupUsed,
+            snap.cleanupLimit,
+            snap.cleanupResetsAt,
+        )
     }
 
     private fun sendToBackend(store: SettingsStore, contextText: String) {
@@ -1170,7 +1205,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
                 throw e
             } catch (e: Exception) {
                 Log.d(TAG, "fail " + e.javaClass.simpleName + " elapsedMs=" + (SystemClock.elapsedRealtime() - started))
-                toast(MSG_NO_CONNECTION)
                 SendOutcome.Failed
             } finally {
                 Arrays.fill(wav, 0)
@@ -1179,11 +1213,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             sendJob = null
             when (outcome) {
                 is SendOutcome.Done -> applyVoiceResult(outcome.code, outcome.response)
-                SendOutcome.Failed -> showStripError(MSG_NO_CONNECTION_TAP, ::retryLastVoice)
-                SendOutcome.SignInRequired -> {
-                    clearRetryVoice()
-                    toast(MSG_SIGN_IN_REQUIRED)
-                }
+                SendOutcome.Failed -> showStripError(MSG_NO_INTERNET, offline = true)
+                SendOutcome.SignInRequired -> toast(MSG_SIGN_IN_REQUIRED)
             }
             // A newer recording owns the pill; don't clobber it.
             if (!recording) keyboardView?.showIdleBar()
@@ -1192,26 +1223,25 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
 
     /**
      * Shared result handling for the POST path and the stream `final` path.
-     * Failures and empty results show in the strip (tap retries the last
-     * send when it can help); partial text never reaches here.
+     * Failures and empty results show in the strip; partial text never
+     * reaches here.
      */
     private fun applyVoiceResult(code: Int, resp: ProcessResponse?) {
         // Results must never land in a credential field the user switched to
         // mid-round-trip; the audio for this result stays out of the box.
         if (code == 200 && resp?.action != null && passwordBlocked()) return
         if (code >= 500) {
-            showStripError(MSG_SEND_FAILED_TAP, ::retryLastVoice)
+            showStripError(MSG_SEND_FAILED)
             return
         }
-        clearRetryVoice()
         when {
             code != 200 || resp == null ->
-                showStripError(MSG_BAD_RECORDING, null)
+                showStripError(MSG_BAD_RECORDING)
             resp.action == null ->
-                showStripError(MSG_NOTHING_TO_CHANGE, null)
+                showStripError(MSG_NOTHING_TO_CHANGE)
             resp.action.action == "insert" -> applyInsert(resp)
             resp.action.action == "rewrite" -> applyRewrite(resp)
-            else -> showStripError(MSG_REPLACE_UNSUPPORTED, null)
+            else -> showStripError(MSG_REPLACE_UNSUPPORTED)
         }
     }
 
@@ -1320,23 +1350,19 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
             when (outcome) {
                 is AgentOutcome.Done -> {
                     if (outcome.code >= 500) {
-                        showStripError(MSG_SEND_FAILED_TAP, ::retryLastAgent)
+                        showStripError(MSG_SEND_FAILED)
                     } else {
-                        clearRetryAgent()
                         when {
-                            outcome.code == 422 -> showStripError(outcome.errorDetail ?: MSG_AGENT_FAILED, null)
+                            outcome.code == 422 -> showStripError(outcome.errorDetail ?: MSG_AGENT_FAILED)
                             outcome.code != 200 || outcome.response == null ->
-                                showStripError(MSG_AGENT_FAILED, null)
-                            outcome.response.text.isEmpty() -> showStripError(MSG_AGENT_FAILED, null)
+                                showStripError(MSG_AGENT_FAILED)
+                            outcome.response.text.isEmpty() -> showStripError(MSG_AGENT_FAILED)
                             else -> applyAgentRewrite(outcome.response.text)
                         }
                     }
                 }
-                AgentOutcome.Failed -> showStripError(MSG_NO_CONNECTION_TAP, ::retryLastAgent)
-                AgentOutcome.SignInRequired -> {
-                    clearRetryAgent()
-                    toast(MSG_SIGN_IN_REQUIRED)
-                }
+                AgentOutcome.Failed -> showStripError(MSG_NO_INTERNET, offline = true)
+                AgentOutcome.SignInRequired -> toast(MSG_SIGN_IN_REQUIRED)
             }
             // A newer recording owns the pill; don't clobber it.
             if (!recording) keyboardView?.showIdleBar()
@@ -1384,6 +1410,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
      * password fields, unreadable boxes, selections, and non-idle states.
      */
     private fun updateSuggestions() {
+        // A strip message owns the strip until it expires; typing itself is
+        // never affected (commits happen before this is called).
+        if (stripStatusActive) return
         val controller = suggestController ?: return
         if (recording || sending) {
             controller.hide()
@@ -1406,9 +1435,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         val current = ed.readWordBeforeCursor() ?: return
         if (current.isEmpty()) return
         dismissClipChip()
-        clearStripStatus()
-        clearRetryVoice()
-        clearRetryAgent()
         val controller = suggestController ?: return
         clearUndo()
         if (ed.replaceTrailingWord(current.length, controller.buildReplacement(current, word))) {
@@ -1534,10 +1560,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, TopBarView.
         private const val CHIP_MAX_AGE_MS = 60_000L
         /** First emoji tab; index 0 of emojiTabs() is always this. */
         private const val EMOJI_TAB_RECENT = "Recent"
-        private const val MSG_NO_CONNECTION = "No connection. Try again."
-        /** Strip-only failures: short text, tap retries the last send once. */
-        private const val MSG_NO_CONNECTION_TAP = "No internet. Tap to retry."
-        private const val MSG_SEND_FAILED_TAP = "Couldn't send. Tap to retry."
+        /** Strip auto-dismiss: 10s, next keypress, or reconnect (offline). */
+        private const val STRIP_STATUS_MS = 10_000L
+        private const val MSG_NO_INTERNET = "No internet"
+        private const val MSG_SEND_FAILED = "Couldn't send."
         private const val MSG_BAD_RECORDING = "Couldn't use that recording. Try again."
         private const val MSG_INSERTED = "Inserted"
         private const val MSG_INSERTED_FALLBACK = "Inserted from transcript."
