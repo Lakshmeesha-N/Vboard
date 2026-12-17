@@ -7,6 +7,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
+from loguru import logger
 from sqlalchemy import select
 
 from app.core.config import settings
@@ -199,6 +200,7 @@ def delete_account(session, user) -> None:
 
     Usage rows are KEPT (counts only, no PII) so a re-login on the same
     account reactivates with weekly counts carried over, not reset.
+    Opt-in voice samples are purged best-effort (never blocks deletion).
     """
     from sqlalchemy import delete as sa_delete
 
@@ -215,6 +217,18 @@ def delete_account(session, user) -> None:
         .values(revoked_at=now)
     )
     session.execute(sa_delete(Device).where(Device.user_id == user.id))
+    # Best-effort: purge opt-in voice samples (objects + rows). This must
+    # never block or fail the account deletion, so failures are swallowed
+    # here (only the exception class name is logged — never any values).
+    try:
+        from app.services import storage_service
+
+        storage_service.delete_user_samples(user.id)
+    except Exception as exc:  # noqa: BLE001 — account deletion must succeed
+        logger.error(
+            "Voice sample purge on account delete failed: error={}",
+            type(exc).__name__,
+        )
 
 
 def logout_all(session, user_id: int) -> int:

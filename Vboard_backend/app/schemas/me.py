@@ -1,12 +1,14 @@
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class MeUser(BaseModel):
     id: str  # public usr_ id, never the integer PK
     email: Optional[str] = None
     name: Optional[str] = None
+    training_consent: bool = False
+    consent_updated_at: Optional[str] = None  # ISO string or null
 
 
 class MeVoice(BaseModel):
@@ -22,6 +24,23 @@ class MeCleanup(BaseModel):
 
 class MeNameUpdate(BaseModel):
     name: str
+
+
+class MeConsentUpdate(BaseModel):
+    # Strict: only a JSON true/false is accepted; "yes"/1/etc. -> 422.
+    model_config = ConfigDict(strict=True)
+
+    training_consent: bool
+
+
+class MeConsentResponse(BaseModel):
+    training_consent: bool
+
+
+class MeDataDeleteResponse(BaseModel):
+    deleted_files: int
+    deleted_rows: int
+    failed: int
 
 
 class MeResponse(BaseModel):

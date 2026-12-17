@@ -38,6 +38,11 @@ class Base(DeclarativeBase):
     pass
 
 
+# Version of the opt-in voice-sample consent policy. Stamped onto
+# users.consent_policy_version whenever consent is set via PATCH /v1/me/consent.
+CONSENT_POLICY_VERSION = "1"
+
+
 class User(Base):
     __tablename__ = "users"
 

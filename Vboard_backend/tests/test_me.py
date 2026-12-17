@@ -8,9 +8,11 @@ import pytest
 from sqlalchemy import create_engine
 
 from app.core.config import settings
-from app.db.models import Base, UsageDaily, User
+from app.db.models import CONSENT_POLICY_VERSION, Base, UsageDaily, User, VoiceSample
 from app.db.session import close_db, init_db
 from app.main import app
+from app.services import storage_service
+from tests.test_storage_service import FakeStorageClient
 
 TEST_SECRET = "test-only-secret-minimum-32-bytes-long"
 
@@ -46,14 +48,16 @@ def _token(public_id: str, minutes: int = 60) -> str:
     )
 
 
-def _add_user(public_id: str = "usr_test1", plan: str = "free"):
+def _add_user(
+    public_id: str = "usr_test1", plan: str = "free", email: str = "test@example.com"
+):
     from app.db.session import session_scope
 
     with session_scope() as session:
         session.add(
             User(
                 public_id=public_id,
-                email="test@example.com",
+                email=email,
                 name="Test User",
                 plan=plan,
             )
@@ -107,6 +111,8 @@ async def test_me_success_free(db, monkeypatch):
         "id": "usr_test1",
         "email": "test@example.com",
         "name": "Test User",
+        "training_consent": False,
+        "consent_updated_at": None,
     }
     assert isinstance(data["user"]["id"], str)
     assert data["plan"] == "free"
@@ -358,3 +364,374 @@ async def test_delete_me_no_token_401(db, monkeypatch):
 
     with session_scope() as session:
         assert session.query(_User).first().deleted_at is None
+
+
+# --- PATCH /v1/me/consent ---------------------------------------------------
+
+
+def _consent_row(public_id):
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        return session.query(User).filter_by(public_id=public_id).one()
+
+
+@pytest.mark.asyncio
+async def test_me_consent_defaults_false_in_get(db, monkeypatch):
+    """Fresh user: GET /v1/me shows training_consent=false, ts=null."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _get(client, _token("usr_test1"))
+
+    assert resp.status_code == 200
+    assert resp.json()["user"]["training_consent"] is False
+    assert resp.json()["user"]["consent_updated_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_patch_consent_round_trip_and_metadata(db, monkeypatch):
+    """PATCH on -> GET shows true + ts; PATCH off -> false; DB stamped."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+    headers = {"Authorization": f"Bearer {_token('usr_test1')}"}
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.patch(
+            "/v1/me/consent", json={"training_consent": True}, headers=headers
+        )
+        assert resp.status_code == 200
+        assert resp.json() == {"training_consent": True}
+
+        resp = await _get(client, _token("usr_test1"))
+        user = resp.json()["user"]
+        assert user["training_consent"] is True
+        assert user["consent_updated_at"] is not None
+        parsed = datetime.fromisoformat(user["consent_updated_at"])
+        assert parsed.tzinfo is not None
+
+        row = _consent_row("usr_test1")
+        assert row.training_consent is True
+        assert row.consent_updated_at is not None
+        assert row.consent_policy_version == CONSENT_POLICY_VERSION
+
+        resp = await client.patch(
+            "/v1/me/consent", json={"training_consent": False}, headers=headers
+        )
+        assert resp.status_code == 200
+        assert resp.json() == {"training_consent": False}
+
+        resp = await _get(client, _token("usr_test1"))
+        assert resp.json()["user"]["training_consent"] is False
+        assert resp.json()["user"]["consent_updated_at"] is not None
+        assert _consent_row("usr_test1").training_consent is False
+
+
+@pytest.mark.asyncio
+async def test_patch_consent_no_token_401(db, monkeypatch):
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.patch(
+            "/v1/me/consent", json={"training_consent": True}
+        )
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Missing bearer token"}
+    assert _consent_row("usr_test1").training_consent is False
+
+
+@pytest.mark.asyncio
+async def test_patch_consent_non_bool_422(db, monkeypatch):
+    """Strict bool: strings/ints/null/missing are 422 and change nothing."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+    headers = {"Authorization": f"Bearer {_token('usr_test1')}"}
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        for bad in ("yes", "true", 1, 0, None):
+            resp = await client.patch(
+                "/v1/me/consent",
+                json={"training_consent": bad},
+                headers=headers,
+            )
+            assert resp.status_code == 422, bad
+        resp = await client.patch("/v1/me/consent", json={}, headers=headers)
+        assert resp.status_code == 422
+
+    row = _consent_row("usr_test1")
+    assert row.training_consent is False
+    assert row.consent_updated_at is None
+    assert row.consent_policy_version is None
+
+
+@pytest.mark.asyncio
+async def test_patch_consent_db_unset_501(db, monkeypatch):
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    monkeypatch.setattr(settings, "DATABASE_URL", None)
+    _add_user()
+    headers = {"Authorization": f"Bearer {_token('usr_test1')}"}
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.patch(
+            "/v1/me/consent", json={"training_consent": True}, headers=headers
+        )
+
+    assert resp.status_code == 501
+
+
+@pytest.mark.asyncio
+async def test_get_me_shape_unchanged_apart_from_consent_fields(db, monkeypatch):
+    """Old response shape intact; user object only gains the 2 fields."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user()
+    _add_usage("usr_test1", 0, words=40, cleanups=1)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await _get(client, _token("usr_test1"))
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert set(data.keys()) == {"user", "plan", "voice", "cleanup", "streak_days"}
+    assert set(data["user"].keys()) == {
+        "id",
+        "email",
+        "name",
+        "training_consent",
+        "consent_updated_at",
+    }
+    assert set(data["voice"].keys()) == {"words_used", "words_limit", "resets_at"}
+    assert set(data["cleanup"].keys()) == {"used", "limit"}
+    # Pre-existing values unchanged:
+    assert data["user"]["id"] == "usr_test1"
+    assert data["user"]["email"] == "test@example.com"
+    assert data["user"]["name"] == "Test User"
+    assert data["plan"] == "free"
+    assert data["voice"]["words_used"] == 40
+    assert data["voice"]["words_limit"] == 2000
+    assert data["voice"]["resets_at"].endswith("+05:30")
+    assert data["cleanup"] == {"used": 1, "limit": 500}
+    assert data["streak_days"] == 1
+
+
+@pytest.mark.asyncio
+async def test_patch_consent_other_user_unaffected(db, monkeypatch):
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user("usr_test1")
+    _add_user("usr_other", plan="premium", email="other@example.com")
+    headers = {"Authorization": f"Bearer {_token('usr_test1')}"}
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.patch(
+            "/v1/me/consent", json={"training_consent": True}, headers=headers
+        )
+        assert resp.status_code == 200
+        resp = await _get(client, _token("usr_other"))
+
+    assert resp.json()["user"]["training_consent"] is False
+    assert resp.json()["user"]["consent_updated_at"] is None
+    other = _consent_row("usr_other")
+    assert other.training_consent is False
+    assert other.consent_policy_version is None
+
+
+# --- DELETE /v1/me/data -----------------------------------------------------
+
+
+@pytest.fixture
+def fake_storage(monkeypatch):
+    fake = FakeStorageClient()
+    monkeypatch.setattr(storage_service, "_client", fake)
+    monkeypatch.setattr(settings, "STORAGE_BUCKET", "test-bucket")
+    monkeypatch.setattr(settings, "STORAGE_ENDPOINT", "https://example.invalid")
+    monkeypatch.setattr(settings, "STORAGE_KEY", "test-key")
+    monkeypatch.setattr(settings, "STORAGE_SECRET", "test-secret")
+    return fake
+
+
+def _add_sample(public_id, path, fake):
+    from app.db.session import session_scope
+
+    user_id = _consent_row(public_id).id
+    with session_scope() as session:
+        session.add(
+            VoiceSample(user_id=user_id, storage_path=path, transcript="t")
+        )
+    fake.objects[path] = b"audio"
+
+
+def _sample_paths(public_id):
+    from app.db.session import session_scope
+
+    user_id = _consent_row(public_id).id
+    with session_scope() as session:
+        return {
+            r.storage_path
+            for r in session.query(VoiceSample).filter_by(user_id=user_id).all()
+        }
+
+
+def _headers(public_id="usr_test1"):
+    return {"Authorization": f"Bearer {_token(public_id)}"}
+
+
+@pytest.mark.asyncio
+async def test_delete_me_data_deletes_only_caller_and_turns_consent_off(
+    db, monkeypatch, fake_storage
+):
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user("usr_test1")
+    _add_user("usr_other", email="other@example.com")
+    from app.db.session import session_scope
+
+    with session_scope() as session:
+        user = session.query(User).filter_by(public_id="usr_test1").one()
+        user.training_consent = True
+    _add_sample("usr_test1", "users/usr_test1/a.wav", fake_storage)
+    _add_sample("usr_test1", "users/usr_test1/b.wav", fake_storage)
+    _add_sample("usr_other", "users/usr_other/c.wav", fake_storage)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.delete("/v1/me/data", headers=_headers())
+
+    assert resp.status_code == 200
+    assert resp.json() == {"deleted_files": 2, "deleted_rows": 2, "failed": 0}
+    assert _sample_paths("usr_test1") == set()
+    assert _sample_paths("usr_other") == {"users/usr_other/c.wav"}
+    assert "users/usr_other/c.wav" in fake_storage.objects
+    assert "users/usr_test1/a.wav" not in fake_storage.objects
+    row = _consent_row("usr_test1")
+    assert row.training_consent is False
+    assert row.consent_updated_at is not None
+
+
+@pytest.mark.asyncio
+async def test_delete_me_data_partial_failure_then_idempotent(
+    db, monkeypatch, fake_storage
+):
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user("usr_test1")
+    _add_sample("usr_test1", "users/usr_test1/a.wav", fake_storage)
+    _add_sample("usr_test1", "users/usr_test1/b.wav", fake_storage)
+    fake_storage.fail_delete_keys = {"users/usr_test1/b.wav"}
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.delete("/v1/me/data", headers=_headers())
+        assert resp.status_code == 200
+        assert resp.json() == {"deleted_files": 1, "deleted_rows": 1, "failed": 1}
+        assert _sample_paths("usr_test1") == {"users/usr_test1/b.wav"}
+
+        fake_storage.fail_delete_keys = set()
+        resp = await client.delete("/v1/me/data", headers=_headers())
+        assert resp.json() == {"deleted_files": 1, "deleted_rows": 1, "failed": 0}
+
+        resp = await client.delete("/v1/me/data", headers=_headers())
+        assert resp.status_code == 200
+        assert resp.json() == {"deleted_files": 0, "deleted_rows": 0, "failed": 0}
+
+
+@pytest.mark.asyncio
+async def test_delete_me_data_no_token_401(db, monkeypatch, fake_storage):
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user("usr_test1")
+    _add_sample("usr_test1", "users/usr_test1/a.wav", fake_storage)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.delete("/v1/me/data")
+
+    assert resp.status_code == 401
+    assert resp.json() == {"detail": "Missing bearer token"}
+    assert _sample_paths("usr_test1") == {"users/usr_test1/a.wav"}
+
+
+@pytest.mark.asyncio
+async def test_delete_me_data_db_unset_501(db, monkeypatch, fake_storage):
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user("usr_test1")
+    monkeypatch.setattr(settings, "DATABASE_URL", None)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.delete("/v1/me/data", headers=_headers())
+
+    assert resp.status_code == 501
+
+
+@pytest.mark.asyncio
+async def test_delete_me_also_purges_samples(db, monkeypatch, fake_storage):
+    """DELETE /v1/me still 204 and soft-deletes, and samples are purged."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user("usr_test1")
+    _add_sample("usr_test1", "users/usr_test1/a.wav", fake_storage)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.delete("/v1/me", headers=_headers())
+
+    assert resp.status_code == 204
+    assert resp.content == b""
+    assert _sample_paths("usr_test1") == set()
+    assert fake_storage.objects == {}
+    assert _consent_row("usr_test1").deleted_at is not None
+
+
+@pytest.mark.asyncio
+async def test_delete_me_succeeds_when_sample_purge_fails(
+    db, monkeypatch, fake_storage
+):
+    """Purge raising must never block/fail account deletion."""
+    monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
+    _add_user("usr_test1")
+    _add_sample("usr_test1", "users/usr_test1/a.wav", fake_storage)
+
+    def boom(user_id):
+        raise RuntimeError("purge-secret-value")
+
+    monkeypatch.setattr(storage_service, "delete_user_samples", boom)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test"
+    ) as client:
+        resp = await client.delete("/v1/me", headers=_headers())
+
+    assert resp.status_code == 204
+    assert resp.content == b""
+    assert "purge-secret-value" not in resp.text
+    assert _consent_row("usr_test1").deleted_at is not None

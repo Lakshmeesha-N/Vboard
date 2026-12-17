@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import math
 import time
+import wave
 from array import array
 from typing import Optional
 
@@ -20,6 +22,7 @@ from app.core.exceptions import (
     RateLimitedError,
 )
 from app.core.validators import (
+    parse_is_password_field,
     parse_languages,
     safe_device_label,
     sanitize_app,
@@ -44,6 +47,74 @@ _CODE_UPSTREAM = 4502
 # provider (stream_sample_rate) so duration math stays correct per engine.
 def _bytes_per_second(sample_rate: int) -> int:
     return sample_rate * 2
+
+
+# Strong references to in-flight background sample saves, so asyncio does
+# not garbage-collect a task before it runs. Entries discard on completion.
+_background_saves: set[asyncio.Task] = set()
+
+
+def _wrap_pcm_wav(pcm: bytes, sample_rate: int) -> bytes:
+    """Wrap raw mono 16-bit PCM in a WAV container (in memory)."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm[: len(pcm) // 2 * 2])
+    return buffer.getvalue()
+
+
+def _save_sample_in_thread(
+    user_id: int,
+    audio_pcm: bytes,
+    sample_rate: int,
+    transcript: str,
+    cleaned_text: str | None,
+    languages: list[str] | None,
+    app: str | None,
+    is_password_field: bool,
+) -> None:
+    """Thread body: WAV-wrap the PCM, then save via storage_service."""
+    from app.services import storage_service
+
+    storage_service.save_voice_sample(
+        user_id,
+        _wrap_pcm_wav(audio_pcm, sample_rate),
+        transcript,
+        cleaned_text,
+        languages,
+        app,
+        is_password_field,
+    )
+
+
+def _schedule_voice_sample(
+    user_id: int,
+    audio_pcm: bytes,
+    sample_rate: int,
+    transcript: str,
+    cleaned_text: str | None,
+    languages: list[str] | None,
+    app: str | None,
+    is_password_field: bool,
+) -> None:
+    """Schedule a background sample save; never blocks the caller."""
+    task = asyncio.create_task(
+        asyncio.to_thread(
+            _save_sample_in_thread,
+            user_id,
+            audio_pcm,
+            sample_rate,
+            transcript,
+            cleaned_text,
+            languages,
+            app,
+            is_password_field,
+        )
+    )
+    _background_saves.add(task)
+    task.add_done_callback(_background_saves.discard)
 
 
 def _pcm_rms(pcm: bytes) -> float:
@@ -97,6 +168,13 @@ async def stream_endpoint(websocket: WebSocket) -> None:
     languages_raw = start.get("languages")
     # Sanitized (None = treated as empty). Never an error.
     app_name = sanitize_app(start.get("app"))
+    # Absent key (old clients) = not a password field. A present value is
+    # fail-safe; garbage never rejects the stream, it only blocks saving.
+    password_field = (
+        False
+        if "is_password_field" not in start
+        else parse_is_password_field(start.get("is_password_field"))
+    )
     if not isinstance(box_text, str) or not isinstance(
         languages_raw, (str, type(None))
     ):
@@ -318,6 +396,25 @@ async def stream_endpoint(websocket: WebSocket) -> None:
             usage_service.count_words(final_text),
             len(forwarded) / _bytes_per_second(sample_rate),
             device_id if isinstance(device_id, str) else None,
+        )
+        # Opt-in voice sample, scheduled AFTER the final frame so it can
+        # never delay the final frame or the close below. box_text is
+        # never passed. Consent/password rules apply inside the save.
+        cleaned_text = (
+            action_res.action.text
+            if action_res.action is not None
+            and action_res.action.action in ("insert", "rewrite")
+            else None
+        )
+        _schedule_voice_sample(
+            voice_ctx.user_id,
+            bytes(forwarded),
+            sample_rate,
+            final_text,
+            cleaned_text,
+            parsed_langs,
+            app_name,
+            password_field,
         )
     await websocket.close()
 

@@ -306,8 +306,17 @@ def me_summary(session: Session, user: User) -> dict:
     monday = week_monday_ist()
     used_words, _, used_cleanups, _ = _week_sums(session, user.id, monday)
     today = datetime.now(timezone.utc).astimezone(IST).date()
+    consent_ts = user.consent_updated_at
+    if consent_ts is not None and consent_ts.tzinfo is None:
+        consent_ts = consent_ts.replace(tzinfo=timezone.utc)
     return {
-        "user": {"id": user.public_id, "email": user.email, "name": user.name},
+        "user": {
+            "id": user.public_id,
+            "email": user.email,
+            "name": user.name,
+            "training_consent": bool(user.training_consent),
+            "consent_updated_at": consent_ts.isoformat() if consent_ts else None,
+        },
         "plan": user.plan,
         "voice": {
             "words_used": used_words,
