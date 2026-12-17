@@ -103,18 +103,24 @@ async def process(
             response_format=ACTION_RESPONSE_FORMAT,
             reasoning_effort=effort,
         )
-    except (RateLimitedError, MetaApiError):
+    except (RateLimitedError, MetaApiError) as exc:
         # 2e. Catch ONLY RateLimitedError and MetaApiError -> spark_error fallback
+        # Log error type + upstream status (codes only, never content) so a
+        # spark_error can be told apart: 400 schema, 429 limit, 503 overloaded,
+        # status=None MetaApiError = timeout/connection (see provider log).
         action = Action(action="insert", text=spoken_text, find="", which="last")
         used_fallback = True
         fallback_reason = "spark_error"
         logger.info(
             "Action result: elapsed_ms=0.00, prompt_tokens=0, completion_tokens=0, "
             "cached_tokens=0, reasoning_tokens=0, action_type={}, "
-            "used_fallback={}, fallback_reason={}",
+            "used_fallback={}, fallback_reason={}, "
+            "llm_error_type={}, llm_status_code={}",
             action.action,
             used_fallback,
             fallback_reason,
+            type(exc).__name__,
+            getattr(exc, "status_code", None),
         )
         return ActionResult(
             action=action,

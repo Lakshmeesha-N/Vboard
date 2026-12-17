@@ -75,13 +75,21 @@ def _get_client():
     ):
         return None
     import boto3
+    from botocore.config import Config
 
+    # Neon Object Storage requires path-style addressing + SigV4; both are
+    # also accepted by Cloudflare R2 and AWS S3, so one client shape works
+    # across providers switched purely by env vars.
     _client = boto3.client(
         "s3",
         endpoint_url=settings.STORAGE_ENDPOINT,
         aws_access_key_id=settings.STORAGE_KEY,
         aws_secret_access_key=settings.STORAGE_SECRET,
         region_name=settings.STORAGE_REGION or "auto",
+        config=Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+        ),
     )
     return _client
 
@@ -111,9 +119,19 @@ def _delete_objects(client, paths: list[str]) -> tuple[list[str], list[str]]:
                     "Quiet": True,
                 },
             )
-        except Exception as exc:  # noqa: BLE001 — counted, never raised
-            _log_failure("object_delete", exc)
-            failed.extend(batch)
+        except Exception as exc:  # noqa: BLE001 — fall back to per-key deletes
+            _log_failure("object_delete_bulk", exc)
+            # Provider may not support bulk delete: delete one by one,
+            # keeping the same deleted/failed counts behavior.
+            for key in batch:
+                try:
+                    client.delete_object(
+                        Bucket=settings.STORAGE_BUCKET, Key=key
+                    )
+                    deleted.append(key)
+                except Exception as key_exc:  # noqa: BLE001 — counted, not raised
+                    _log_failure("object_delete", key_exc)
+                    failed.append(key)
             continue
         error_keys = {e.get("Key") for e in (resp or {}).get("Errors", [])}
         deleted.extend(p for p in batch if p not in error_keys)

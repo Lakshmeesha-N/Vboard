@@ -6,8 +6,10 @@ text never reaches the logs.
 """
 
 import re
+import sys
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from types import ModuleType
 
 import pytest
 from loguru import logger
@@ -30,6 +32,7 @@ class FakeStorageClient:
         self.deleted = []
         self.fail_put = False
         self.fail_delete_keys = set()
+        self.fail_bulk_delete = False
 
     def put_object(self, Bucket, Key, Body, ContentType=None):
         if self.fail_put:
@@ -46,6 +49,8 @@ class FakeStorageClient:
         return {}
 
     def delete_objects(self, Bucket, Delete):
+        if self.fail_bulk_delete:
+            raise RuntimeError(SECRET)
         errors = []
         for obj in Delete["Objects"]:
             key = obj["Key"]
@@ -290,3 +295,68 @@ def test_purge_unconfigured_counts_failed(db, monkeypatch):
     counts = storage_service.purge_expired_samples(now)
     assert counts == {"deleted_files": 0, "deleted_rows": 0, "failed": 1}
     assert len(_samples()) == 1
+
+
+def test_bulk_delete_failure_falls_back_to_per_key(db, fake_client, log_messages):
+    """delete_objects raising (unsupported bulk) falls back per-key.
+
+    Same counts behavior: successes deleted, the one failing key kept.
+    """
+    uid = _user(consent=True)
+    now = datetime.now(timezone.utc)
+    _add_sample(uid, "users/usr_save1/a.wav", now)
+    _add_sample(uid, "users/usr_save1/b.wav", now)
+    for path in ("users/usr_save1/a.wav", "users/usr_save1/b.wav"):
+        fake_client.objects[path] = AUDIO
+    fake_client.fail_bulk_delete = True
+    fake_client.fail_delete_keys = {"users/usr_save1/b.wav"}
+
+    counts = storage_service.delete_user_samples(uid)
+    assert counts == {"deleted_files": 1, "deleted_rows": 1, "failed": 1}
+    assert {r.storage_path for r in _samples()} == {"users/usr_save1/b.wav"}
+    assert "users/usr_save1/a.wav" not in fake_client.objects
+    assert SECRET not in "\n".join(log_messages)
+
+
+def test_client_built_with_path_style_and_s3v4(monkeypatch):
+    """_get_client passes s3v4 + path-style Config to boto3 (fake modules)."""
+    captured = {}
+
+    class FakeConfig:
+        def __init__(self, **kwargs):
+            captured["config"] = kwargs
+
+    sentinel = object()
+
+    def fake_client_factory(*args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return sentinel
+
+    fake_boto3 = ModuleType("boto3")
+    fake_boto3.client = fake_client_factory
+    fake_botocore = ModuleType("botocore")
+    fake_config_mod = ModuleType("botocore.config")
+    fake_config_mod.Config = FakeConfig
+    fake_botocore.config = fake_config_mod
+
+    monkeypatch.setitem(sys.modules, "boto3", fake_boto3)
+    monkeypatch.setitem(sys.modules, "botocore", fake_botocore)
+    monkeypatch.setitem(sys.modules, "botocore.config", fake_config_mod)
+    monkeypatch.setattr(storage_service, "_client", None)
+    monkeypatch.setattr(settings, "STORAGE_ENDPOINT", "https://example.invalid")
+    monkeypatch.setattr(settings, "STORAGE_BUCKET", "test-bucket")
+    monkeypatch.setattr(settings, "STORAGE_KEY", "test-key")
+    monkeypatch.setattr(settings, "STORAGE_SECRET", "test-secret")
+    monkeypatch.setattr(settings, "STORAGE_REGION", "eu-central-1")
+
+    assert storage_service._get_client() is sentinel
+    assert captured["args"] == ("s3",)
+    assert captured["kwargs"]["endpoint_url"] == "https://example.invalid"
+    assert captured["kwargs"]["aws_access_key_id"] == "test-key"
+    assert captured["kwargs"]["aws_secret_access_key"] == "test-secret"
+    assert captured["kwargs"]["region_name"] == "eu-central-1"
+    assert captured["config"] == {
+        "signature_version": "s3v4",
+        "s3": {"addressing_style": "path"},
+    }

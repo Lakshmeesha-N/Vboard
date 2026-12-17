@@ -62,7 +62,7 @@ class Settings(BaseSettings):
 
     # Request validation settings
     MAX_CONTEXT_TEXT_LENGTH: int = Field(
-        default=10000,
+        default=5000,
         description="Maximum length of context_text string in characters",
     )
     MAX_LANGUAGES_COUNT: int = Field(

@@ -108,6 +108,11 @@ class GoogleGeminiLLMProvider:
             ) as client:
                 resp = await client.post(url, json=body)
         except httpx.HTTPError as exc:
+            # Numbers/codes only: exception type distinguishes timeout
+            # (TimeoutException) from connection errors (ConnectError etc.).
+            logger.warning(
+                "Gemini request failed: error_type={}", type(exc).__name__
+            )
             raise MetaApiError(f"Gemini API connection error: {exc}") from None
 
         if resp.status_code == 200:
@@ -117,6 +122,9 @@ class GoogleGeminiLLMProvider:
                 raise MetaApiError(
                     "Failed to parse Gemini API response", status_code=200
                 )
+        # Status code is numeric-only and safe to log; the response body
+        # (which may echo request content) is never logged.
+        logger.warning("Gemini API error: status_code={}", resp.status_code)
         if resp.status_code == 429:
             raise RateLimitedError("Gemini API rate limit exceeded")
         if resp.status_code in (500, 503):
