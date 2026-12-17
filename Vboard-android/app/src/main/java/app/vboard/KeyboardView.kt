@@ -273,10 +273,11 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         clearKeyPresses()
         // The bar is still measured on screen: cache it for panel sizing.
         (topBar?.measuredHeight ?: 0).takeIf { it > 0 }?.let { lastTopBarHeightPx = it }
+        // Size first, while rows are still up and measured; flag after.
+        syncClipboardPanelHeight()
         clipboardOpen = true
         emojiOpen = false
         clipboardGrid?.setItems(items)
-        syncClipboardPanelHeight()
         syncMinimizedVisibility()
     }
 
@@ -346,15 +347,25 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         grid.layoutParams = lp
     }
 
-    /** Keyboard-sized by construction, correct in every orientation. */
+    /** Keyboard height minus one strip: provably inside, never above the top edge. */
     private fun keyboardHeightPx(): Int {
+        // Live-measured parts while keys are up: exact, no assumptions.
+        if (!clipboardOpen) {
+            val total = keyRows.sumOf { it.measuredHeight } +
+                (topBar?.measuredHeight ?: 0) + paddingTop + paddingBottom
+            if (total > 0) return total - stripPx()
+        }
+        // Formula fallback (rotation with panel open, pre-layout): deterministic.
         // Keys carry 2dp top+bottom margins inside each row.
-        val rowsPx = KEY_ROW_COUNT * (dp(keyRowHeightDp()) + dp(2) * 2)
+        val rowsPx = KEY_ROW_COUNT * stripPx()
         val barPx = lastTopBarHeightPx.takeIf { it > 0 }
             ?: (topBar?.measuredHeight ?: 0).takeIf { it > 0 }
             ?: dp(EST_TOPBAR_HEIGHT_DP)
-        return rowsPx + barPx + paddingTop + paddingBottom
+        return rowsPx + barPx + paddingTop + paddingBottom - stripPx()
     }
+
+    /** One key-strip height: the deliberate undershoot keeping the panel inside. */
+    private fun stripPx(): Int = dp(keyRowHeightDp()) + dp(2) * 2
 
     fun setMinimizeOrientation(value: MinimizePolicy.Orientation) {
         minimizeBar?.setOrientation(value)
@@ -504,6 +515,14 @@ class KeyboardView(context: Context) : LinearLayout(context) {
 
     fun clearClipChip() {
         topBar?.clearClipChip()
+    }
+
+    fun showStripStatus(text: String) {
+        topBar?.showStripStatus(text)
+    }
+
+    fun clearStripStatus() {
+        topBar?.clearStripStatus()
     }
 
     override fun onAttachedToWindow() {

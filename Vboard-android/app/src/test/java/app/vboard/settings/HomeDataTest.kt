@@ -89,4 +89,17 @@ class HomeDataTest {
         assertNull(HomeData.resetLine("not a date"))
         assertNull(HomeData.resetLine("2025-13-40T99:99:99"))
     }
+
+    @Test
+    fun resetWeekdayExtractsDayOnly() {
+        assertEquals("Monday", HomeData.resetWeekday("2025-01-06T00:00:00+05:30"))
+        assertEquals("Tuesday", HomeData.resetWeekday("2025-01-07 12:00:00"))
+    }
+
+    @Test
+    fun resetWeekdayRejectsBadInput() {
+        assertNull(HomeData.resetWeekday(null))
+        assertNull(HomeData.resetWeekday(""))
+        assertNull(HomeData.resetWeekday("not a date"))
+    }
 }

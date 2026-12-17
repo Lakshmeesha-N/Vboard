@@ -32,6 +32,7 @@ class TopBarView @JvmOverloads constructor(
         fun onClipboardDelete(index: Int)
         fun onClipboardClear()
         fun onClipboardBack()
+        fun onStripStatusTap()
     }
 
     var listener: Listener? = null
@@ -139,6 +140,7 @@ class TopBarView @JvmOverloads constructor(
         strip = SuggestionStripView(context).apply {
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
             onClipPick = { full -> listener?.onClipboardPick(full) }
+            onStatusTap = { listener?.onStripStatusTap() }
         }
         idleRow.addView(strip)
         // Fallback filler: the strip is GONE when empty, and without this the
@@ -382,6 +384,18 @@ class TopBarView @JvmOverloads constructor(
 
     fun clearClipChip() {
         strip.clearClipChip()
+        syncMiddle()
+    }
+
+    /** Error/limit line in the strip; hidden while the tools row is open. */
+    fun showStripStatus(text: String) {
+        if (toolsOpen) return
+        strip.showStatus(text)
+        syncMiddle()
+    }
+
+    fun clearStripStatus() {
+        strip.clearStatus()
         syncMiddle()
     }
 

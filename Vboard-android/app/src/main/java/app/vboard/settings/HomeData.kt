@@ -43,6 +43,19 @@ object HomeData {
         "", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
     )
 
+    /** Weekday inside resets_at ("Monday"), or null when it cannot be parsed. */
+    fun resetWeekday(resetsAt: String?): String? {
+        val match = resetsAt?.let { RESET_RE.find(it) } ?: return null
+        val (year, month, day) = match.destructured
+        return try {
+            val cal = Calendar.getInstance().apply { isLenient = false }
+            cal.set(year.toInt(), month.toInt() - 1, day.toInt())
+            WEEKDAYS[cal.get(Calendar.DAY_OF_WEEK)]
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /**
      * "Resets Monday, 12:00 AM" from the wall time inside resets_at.
      * No timezone math: the offset in the string is taken as-is.

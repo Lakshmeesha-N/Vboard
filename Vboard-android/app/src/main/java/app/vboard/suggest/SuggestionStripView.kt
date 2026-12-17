@@ -22,9 +22,13 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     /** Called with the full copied text when the clipboard chip is tapped. */
     var onClipPick: ((String) -> Unit)? = null
 
+    /** Called when the status line (error/limit message) is tapped. */
+    var onStatusTap: (() -> Unit)? = null
+
     private var clipFull: String? = null
     private var clipView: LinearLayout? = null
     private var clipText: TextView? = null
+    private var statusView: TextView? = null
 
     private val slots = ArrayList<TextView>(MAX_SLOTS)
     private val dividers = ArrayList<View>(MAX_SLOTS - 1)
@@ -65,6 +69,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     /** Shows up to [MAX_SLOTS] words; empty hides the whole strip. */
     fun setSuggestions(words: List<String>) {
         hideClipRow()
+        hideStatusRow()
         val shown = words.take(MAX_SLOTS)
         for (i in slots.indices) {
             val slot = slots[i]
@@ -85,6 +90,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
 
     fun clear() {
         hideClipRow()
+        hideStatusRow()
         for (slot in slots) {
             slot.text = ""
             slot.visibility = GONE
@@ -98,6 +104,7 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
      * Tap reports the full text via [onClipPick]; display truncates only.
      */
     fun showClipChip(preview: String, full: String) {
+        hideStatusRow()
         for (slot in slots) {
             slot.text = ""
             slot.visibility = GONE
@@ -117,6 +124,79 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
     private fun hideClipRow() {
         clipFull = null
         clipView?.visibility = GONE
+    }
+
+    /**
+     * Single-line status (error/limit message), replacing suggestions and any
+     * chip. Only one strip state is ever visible; tap reports via
+     * [onStatusTap] (the service decides retry vs dismiss).
+     */
+    fun showStatus(text: String) {
+        for (slot in slots) {
+            slot.text = ""
+            slot.visibility = GONE
+        }
+        for (divider in dividers) divider.visibility = GONE
+        hideClipRow()
+        ensureStatusView().visibility = VISIBLE
+        statusView?.text = text
+        visibility = VISIBLE
+    }
+
+    fun clearStatus() {
+        hideStatusRow()
+        if (clipView?.visibility != VISIBLE && slots.all { it.visibility == GONE }) {
+            visibility = GONE
+        }
+    }
+
+    fun isStatusShown(): Boolean = statusView?.visibility == VISIBLE
+
+    private fun hideStatusRow() {
+        statusView?.visibility = GONE
+    }
+
+    private fun ensureStatusView(): TextView {
+        statusView?.let { return it }
+        return TextView(context).apply {
+            gravity = Gravity.CENTER
+            setTextColor(STATUS_TEXT_COLOR.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, SUGGESTION_TEXT_SP)
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            isFocusable = false
+            isClickable = true
+            background = androidx.core.content.ContextCompat.getDrawable(
+                context,
+                app.vboard.R.drawable.strip_status_background,
+            )
+            val hPad = dp(STATUS_HPAD_DP)
+            val vPad = dp(STATUS_VPAD_DP)
+            setPadding(hPad, vPad, hPad, vPad)
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            setOnTouchListener { touched, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        if (!touched.isEnabled) return@setOnTouchListener false
+                        touched.isPressed = true
+                        touched.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        onStatusTap?.invoke()
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        touched.isPressed = false
+                        if (event.actionMasked == MotionEvent.ACTION_UP) touched.performClick()
+                        true
+                    }
+                    else -> false
+                }
+            }
+            addView(this)
+            statusView = this
+        }
     }
 
     private fun ensureClipView(): LinearLayout {
@@ -211,5 +291,9 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         /** Clipboard chip icon: same glyph as the tools-row chip. */
         private const val CLIP_ICON_DP = 20
         private const val CLIP_ICON_GAP_DP = 6
+        /** Status capsule: pale-red text on the dark-red pill. */
+        private const val STATUS_TEXT_COLOR = 0xFFFFD7D7
+        private const val STATUS_HPAD_DP = 12
+        private const val STATUS_VPAD_DP = 6
     }
 }
