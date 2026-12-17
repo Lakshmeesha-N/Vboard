@@ -17,6 +17,7 @@ from loguru import logger
 from app.core.config import settings
 from app.core.exceptions import AppError
 from app.core.validators import (
+    parse_is_password_field,
     parse_languages,
     safe_device_label,
     sanitize_app,
@@ -41,6 +42,9 @@ async def process_audio(
     context_text: Optional[str] = Form(None),
     device_id: Optional[str] = Form(None),
     app: Optional[str] = Form(None, description="Source app name, e.g. Gmail"),
+    is_password_field: Optional[str] = Form(
+        None, description="Client password-field flag; gates sample saving only"
+    ),
 ) -> ProcessResponse:
     """Thin HTTP endpoint for speech processing."""
     # Accounts gate FIRST when required: reject unauthenticated callers
@@ -94,6 +98,14 @@ async def process_audio(
     # Sanitized label (or None = treated as empty downstream). Never an
     # error, so old clients keep working.
     app_label = sanitize_app(app)
+    # Absent field (old clients) = not a password field. A present value
+    # is fail-safe: only an explicit false means "not a password field".
+    # This gates sample saving only — never voice processing.
+    password_field = (
+        False
+        if is_password_field is None
+        else parse_is_password_field(is_password_field)
+    )
 
     try:
         result = await asyncio.wait_for(
@@ -111,7 +123,7 @@ async def process_audio(
 
     # Counts-only write after the result exists; runs after the response.
     if voice_ctx is not None:
-        from app.services import usage_service
+        from app.services import storage_service, usage_service
 
         background_tasks.add_task(
             usage_service.record_voice,
@@ -119,6 +131,24 @@ async def process_audio(
             usage_service.count_words(result.transcript),
             result.audio_duration_ms / 1000.0,
             device_id,
+        )
+        # Opt-in voice sample (consent/password rules enforced inside
+        # save_voice_sample at save time). context_text is never passed.
+        cleaned_text = (
+            result.action.text
+            if result.action is not None
+            and result.action.action in ("insert", "rewrite")
+            else None
+        )
+        background_tasks.add_task(
+            storage_service.save_voice_sample,
+            voice_ctx.user_id,
+            wav_bytes,
+            result.transcript,
+            cleaned_text,
+            parsed_langs,
+            app_label,
+            password_field,
         )
 
     # Always log timing numbers with device_id (numbers and reason codes only)

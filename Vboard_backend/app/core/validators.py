@@ -122,3 +122,20 @@ def parse_languages(languages: Optional[str]) -> Optional[list[str]]:
     # Sorted: the hint list is an unordered set, never a ranking.
     # Trim to maximum allowed languages count (5).
     return sorted(valid_langs)[: settings.MAX_LANGUAGES_COUNT]
+
+
+def parse_is_password_field(value: object) -> bool:
+    """Fail-safe password-field flag for the save decision only.
+
+    Returns False ONLY for an explicit false ("false"/"0"/False).
+    Anything else — garbage, empty, or a present-but-meaningless value —
+    returns True (don't save). This never blocks voice processing; it
+    only gates whether a voice sample may be stored. Callers that must
+    treat an absent field as False (old clients) check for absent
+    before calling this.
+    """
+    if value is False:
+        return False
+    if isinstance(value, str) and value.strip().lower() in ("false", "0"):
+        return False
+    return True

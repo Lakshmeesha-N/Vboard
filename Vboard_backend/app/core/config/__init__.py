@@ -8,6 +8,7 @@ from app.core.config.auth_settings import AuthSettings
 from app.core.config.db_settings import DbSettings
 from app.core.config.key_settings import KeySettings
 from app.core.config.llm_settings import LlmSettings
+from app.core.config.storage_settings import StorageSettings
 from app.core.config.streaming_settings import StreamingSettings
 from app.core.config.stt_settings import SttSettings
 from app.core.config.validation_settings import ValidationSettings
@@ -24,6 +25,7 @@ class Settings(
     ValidationSettings,
     KeySettings,
     StreamingSettings,
+    StorageSettings,
     DbSettings,
     AuthSettings,
 ):

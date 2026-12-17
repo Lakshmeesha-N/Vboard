@@ -1,4 +1,9 @@
-"""Accounts + usage tables. Counts only — never audio, transcripts, or plain tokens."""
+"""Accounts + usage tables. Counts only — never audio, transcripts, or plain tokens.
+
+Opt-in exception: `voice_samples` stores a transcript/cleaned-text pair plus
+an object-storage path, but ONLY for users whose `training_consent` is true
+(default false). Audio bytes themselves never live in Postgres.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +11,7 @@ import secrets
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
+    Boolean,
     Date,
     DateTime,
     Float,
@@ -13,6 +19,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -50,6 +57,16 @@ class User(Base):
     )
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
+    )
+    # Opt-in voice-sample saving. Default off; nothing is saved while false.
+    training_consent: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    consent_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    consent_policy_version: Mapped[str | None] = mapped_column(
+        String(32), nullable=True, default=None
     )
 
 
@@ -109,7 +126,10 @@ class EmailCode(Base):
 
 
 class UsageDaily(Base):
-    """Per-user per-day counters. Numbers only — no text/audio stored."""
+    """Per-user per-day counters. Numbers only — no text/audio stored here.
+
+    The opt-in exception lives in `VoiceSample` below (consenting users only).
+    """
 
     __tablename__ = "usage_daily"
 
@@ -126,4 +146,37 @@ class UsageDaily(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "day", name="uq_usage_daily_user_day"),
         Index("ix_usage_daily_user_day", "user_id", "day"),
+    )
+
+
+class VoiceSample(Base):
+    """One opt-in saved voice sample (consenting users only, default off).
+
+    Postgres holds metadata + the transcript/cleaned-text pair only; the
+    audio bytes live in S3-compatible object storage at `storage_path`.
+    Rows are created only when the user's `training_consent` is true at
+    save time, and are purged after the retention window / on data deletion.
+    """
+
+    __tablename__ = "voice_samples"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # Bucket-relative object key for the audio file (never a URL)
+    storage_path: Mapped[str] = mapped_column(
+        String(512), unique=True, nullable=False
+    )
+    transcript: Mapped[str] = mapped_column(Text, nullable=False)
+    cleaned_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    language: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    app: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+
+    __table_args__ = (
+        Index("ix_voice_samples_user_id", "user_id"),
+        Index("ix_voice_samples_created_at", "created_at"),
     )
