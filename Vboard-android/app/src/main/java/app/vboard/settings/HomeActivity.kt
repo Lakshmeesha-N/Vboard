@@ -65,6 +65,7 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var accountName: TextView
     private lateinit var accountEmail: TextView
     private lateinit var languagesSummary: TextView
+    private lateinit var keyboardHeightSummary: TextView
     private lateinit var planValue: TextView
     private lateinit var versionValue: TextView
     private lateinit var logoutButton: Button
@@ -99,6 +100,7 @@ class HomeActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         languagesSummary.text = store.getLanguages().joinToString(", ")
+        keyboardHeightSummary.text = BoardHeight.summary(store.getKeyboardHeightDp())
         refresh(force = false)
     }
 
@@ -275,6 +277,7 @@ class HomeActivity : AppCompatActivity() {
             setConsentSwitch(snapshot?.trainingConsent ?: false)
         }
         languagesSummary.text = store.getLanguages().joinToString(", ")
+        keyboardHeightSummary.text = BoardHeight.summary(store.getKeyboardHeightDp())
         planValue.text = HomeData.planLabel(plan)
         versionValue.text = BuildConfig.VERSION_NAME
     }
@@ -481,6 +484,7 @@ class HomeActivity : AppCompatActivity() {
         accountName = findViewById(R.id.row_account_name)
         accountEmail = findViewById(R.id.row_account_email)
         languagesSummary = findViewById(R.id.row_languages)
+        keyboardHeightSummary = findViewById(R.id.row_keyboard_height)
         planValue = findViewById(R.id.row_plan_value)
         versionValue = findViewById(R.id.row_version_value)
         logoutButton = findViewById(R.id.btn_logout)
@@ -499,6 +503,9 @@ class HomeActivity : AppCompatActivity() {
         findViewById<LinearLayout>(R.id.row_languages_box).setOnClickListener {
             startActivity(Intent(this, LanguagesActivity::class.java))
         }
+        findViewById<LinearLayout>(R.id.row_keyboard_height_box).setOnClickListener {
+            startActivity(Intent(this, KeyboardHeightActivity::class.java))
+        }
         logoutButton.setOnClickListener { onLogout() }
         trainingConsentSwitch.setOnCheckedChangeListener { _, isChecked ->
             onConsentToggled(isChecked)
@@ -513,6 +520,7 @@ class HomeActivity : AppCompatActivity() {
         cardCleanups.background = cardBackground()
         findViewById<LinearLayout>(R.id.row_account).background = cardBackground()
         findViewById<LinearLayout>(R.id.row_languages_box).background = cardBackground()
+        findViewById<LinearLayout>(R.id.row_keyboard_height_box).background = cardBackground()
         findViewById<LinearLayout>(R.id.row_plan).background = cardBackground()
         findViewById<LinearLayout>(R.id.row_version).background = cardBackground()
         findViewById<LinearLayout>(R.id.row_privacy).background = cardBackground()

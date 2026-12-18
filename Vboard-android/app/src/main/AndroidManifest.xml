@@ -38,6 +38,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".settings.KeyboardHeightActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".settings.TourActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

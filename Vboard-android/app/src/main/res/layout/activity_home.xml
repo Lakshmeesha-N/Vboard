@@ -338,6 +338,32 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/row_keyboard_height_box"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Keyboard height"
+                        android:textColor="@color/setup_ivory_60"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/row_keyboard_height"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/setup_ivory"
+                        android:textSize="16sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/row_plan"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

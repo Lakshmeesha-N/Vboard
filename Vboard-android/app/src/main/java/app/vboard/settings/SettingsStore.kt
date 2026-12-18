@@ -124,6 +124,17 @@ class SettingsStore(context: Context) {
         prefs.edit { putString(KEY_EMOJI_RECENT, raw) }
     }
 
+    fun hasKeyboardHeight(): Boolean = prefs.contains(KEY_KEYBOARD_HEIGHT)
+
+    fun getKeyboardHeightDp(): Int {
+        if (!prefs.contains(KEY_KEYBOARD_HEIGHT)) return BoardHeight.DEFAULT_DP
+        return BoardHeight.clamp(prefs.getInt(KEY_KEYBOARD_HEIGHT, BoardHeight.DEFAULT_DP))
+    }
+
+    fun setKeyboardHeightDp(dp: Int) {
+        prefs.edit { putInt(KEY_KEYBOARD_HEIGHT, BoardHeight.clamp(dp)) }
+    }
+
     companion object {
         const val PREFS_NAME = "vboard"
         const val PREFS_ID_NAME = "vboard_id"
@@ -138,6 +149,7 @@ class SettingsStore(context: Context) {
         const val KEY_MINIMIZE_Y = "minimize_y"
         const val KEY_MINIMIZE_ORIENTATION = "minimize_orientation"
         const val KEY_EMOJI_RECENT = "emoji_recent"
+        const val KEY_KEYBOARD_HEIGHT = "keyboard_height_dp"
         const val ORIENTATION_VERTICAL = "vertical"
         const val ORIENTATION_HORIZONTAL = "horizontal"
         const val DEFAULT_BACKEND_URL = "https://vboard-fujl.onrender.com"

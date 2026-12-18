@@ -14,6 +14,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.vboard.settings.BoardHeight
+import app.vboard.settings.SettingsStore
 
 class KeyboardView(context: Context) : LinearLayout(context) {
 
@@ -66,6 +68,8 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     private var pillX = -1
     private var pillY = -1
     private val keyRows = mutableListOf<LinearLayout>()
+    private val settingsStore = SettingsStore(context)
+    private var lastBuiltRowHeightDp = 0
 
     private var shiftState = KeyLayouts.ShiftState.OFF
     private var lastShiftTapMs = 0L
@@ -531,6 +535,12 @@ class KeyboardView(context: Context) : LinearLayout(context) {
     }
 
     fun refreshInsets() {
+        // Surviving IME views pick up height changes on the next keyboard show.
+        val wanted = keyRowHeightDp()
+        if (lastBuiltRowHeightDp != 0 && wanted != lastBuiltRowHeightDp) {
+            rebuildKeys()
+            if (clipboardOpen) syncClipboardPanelHeight()
+        }
         ViewCompat.requestApplyInsets(this)
     }
 
@@ -538,6 +548,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         // Landscape screens are short: shrink the rows so the whole keyboard
         // fits in about 60% of the screen height instead of covering it.
         val rowH = keyRowHeightDp()
+        lastBuiltRowHeightDp = rowH
         addRow(KeyLayouts.NumberRow.map { label -> KeySpec(label, 1f, false) { onLetter(label) } }, rowH)
         val topLabels = if (symbolsOn) KeyLayouts.SymbolRowTop else KeyLayouts.RowTop
         val midLabels = if (symbolsOn) KeyLayouts.SymbolRowMiddle else KeyLayouts.RowMiddle
@@ -675,7 +686,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         val action: () -> Unit,
     )
 
-    private fun addRow(keys: List<KeySpec>, heightDp: Int = KEY_ROW_HEIGHT_DP): List<KeyButton> {
+    private fun addRow(keys: List<KeySpec>, heightDp: Int = BoardHeight.DEFAULT_DP): List<KeyButton> {
         val row = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER
@@ -839,23 +850,23 @@ class KeyboardView(context: Context) : LinearLayout(context) {
         (value * resources.displayMetrics.density).toInt()
 
     /**
-     * Key row height for the current orientation. Portrait keeps the full
-     * 51dp rows; landscape screens are short, so rows shrink to fit five of
-     * them plus the top bar in about 60% of the screen height. Floored so keys
-     * stay tappable on very short screens (may then slightly exceed half).
+     * Key row height for the current orientation. Portrait returns the user's
+     * stored height (default 51dp); landscape screens are short, so rows shrink
+     * to fit five of them plus the top bar in about 60% of the screen height,
+     * capped by the user's preferred height and floored for tappability.
      */
     private fun keyRowHeightDp(): Int {
+        val preferred = settingsStore.getKeyboardHeightDp()
         if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
-            return KEY_ROW_HEIGHT_DP
+            return preferred
         }
         val screenDp = resources.displayMetrics.heightPixels / resources.displayMetrics.density
         return ((screenDp * LANDSCAPE_HEIGHT_FRACTION - LANDSCAPE_RESERVE_DP) / KEY_ROW_COUNT)
             .toInt()
-            .coerceIn(MIN_LANDSCAPE_ROW_DP, KEY_ROW_HEIGHT_DP)
+            .coerceIn(MIN_LANDSCAPE_ROW_DP, preferred)
     }
 
     companion object {
-        private const val KEY_ROW_HEIGHT_DP = 51
         /** Key rows on screen: number, top, middle, bottom, space. */
         private const val KEY_ROW_COUNT = 5
         /** Landscape keyboard target: about 60% of the screen height. */

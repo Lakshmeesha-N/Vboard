@@ -99,7 +99,8 @@ class MainActivity : AppCompatActivity() {
         val active = isImeActive()
         val mic = micGranted()
         val langs = store.hasLanguages()
-        val states = SetupSteps.states(enabled, active, mic, langs)
+        val heightSet = store.hasKeyboardHeight()
+        val states = SetupSteps.states(enabled, active, mic, langs, heightSet)
 
         bindStep(rows[STEP_ENABLE], states[STEP_ENABLE], "Turn on Vboard",
             "Add it to your keyboards", STEP_ENABLE, isLast = false)
@@ -118,9 +119,11 @@ class MainActivity : AppCompatActivity() {
             "Pick 1 to 5 languages, in your order."
         }
         bindStep(rows[STEP_LANGS], states[STEP_LANGS], "Your languages",
-            langSubtitle, STEP_LANGS, isLast = true)
+            langSubtitle, STEP_LANGS, isLast = false)
+        bindStep(rows[STEP_HEIGHT], states[STEP_HEIGHT], "Keyboard height",
+            BoardHeight.summary(store.getKeyboardHeightDp()), STEP_HEIGHT, isLast = true)
 
-        val allDone = SetupSteps.continueEnabled(enabled, active, mic, langs)
+        val allDone = SetupSteps.continueEnabled(enabled, active, mic, langs, heightSet)
         continueButton.isEnabled = allDone
         continueButton.background = continueBackground(allDone)
         continueButton.backgroundTintList = null
@@ -167,10 +170,12 @@ class MainActivity : AppCompatActivity() {
                 row.trailing.text = "✓ Done"
                 row.trailing.setTextColor(color(R.color.setup_ivory_60))
                 row.trailing.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
-                if (step == STEP_LANGS) {
-                    // Languages stay editable after setup: the Done row keeps its Edit action.
+                if (step == STEP_LANGS || step == STEP_HEIGHT) {
+                    // Languages and height stay editable after setup.
                     row.trailing.text = "Edit"
-                    row.trailing.setOnClickListener { openLanguageDialog() }
+                    row.trailing.setOnClickListener {
+                        if (step == STEP_LANGS) openLanguageDialog() else openKeyboardHeight()
+                    }
                     row.trailing.isClickable = true
                 } else {
                     row.trailing.setOnClickListener(null)
@@ -201,7 +206,7 @@ class MainActivity : AppCompatActivity() {
                 row.trailing.visibility = View.VISIBLE
                 row.trailing.text = upcomingAction(step)
                 row.trailing.setTextColor(color(R.color.setup_ivory_60))
-                if (step == STEP_MIC || step == STEP_LANGS) {
+                if (step == STEP_MIC || step == STEP_LANGS || step == STEP_HEIGHT) {
                     row.trailing.setCompoundDrawablesRelativeWithIntrinsicBounds(
                         R.drawable.ic_setup_edit, 0, 0, 0
                     )
@@ -256,6 +261,10 @@ class MainActivity : AppCompatActivity() {
             STEP_LANGS -> {
                 row.wideButton.text = "Edit  →"
                 row.wideButton.setOnClickListener { openLanguageDialog() }
+            }
+            STEP_HEIGHT -> {
+                row.wideButton.text = "Adjust  →"
+                row.wideButton.setOnClickListener { openKeyboardHeight() }
             }
         }
     }
@@ -326,7 +335,15 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, LanguagesActivity::class.java))
     }
 
+    private fun openKeyboardHeight() {
+        // Standalone picker screen; onResume refreshSteps() picks up the saved dp.
+        startActivity(Intent(this, KeyboardHeightActivity::class.java))
+    }
+
     private fun onContinue() {
+        if (!store.hasKeyboardHeight()) {
+            store.setKeyboardHeightDp(BoardHeight.DEFAULT_DP)
+        }
         if (!store.hasSeenTour()) {
             startActivity(Intent(this, TourActivity::class.java))
             finish()
@@ -406,10 +423,11 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val MIC_REQUEST = 41
-        private const val STEP_COUNT = 4
+        private const val STEP_COUNT = 5
         private const val STEP_ENABLE = 0
         private const val STEP_SWITCH = 1
         private const val STEP_MIC = 2
         private const val STEP_LANGS = 3
+        private const val STEP_HEIGHT = 4
     }
 }

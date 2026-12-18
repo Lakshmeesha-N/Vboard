@@ -136,7 +136,7 @@ Each block is one small file or class. To change or fix something, open only tha
 Use this map first, don't search the whole project. After each feature, update the map.
 Planned blocks (rename if you must, but keep the map true):
 - KeyboardService: the InputMethodService, connects the other blocks
-- KeyboardView / KeyLayouts / KeyButton: keys and layouts (key row height: KEY_ROW_HEIGHT_DP = 51)
+- KeyboardView / KeyLayouts / KeyButton: keys and layouts (key row height from SettingsStore via BoardHeight, default 51 dp, landscape floor 28 dp; refreshes on show in `refreshInsets`)
 - TopBarView: idle bar (tools toggle + tools row + clipboard chip in strip), recording pill, agent Working row (never the pill)
 - VoiceBarsDrawable: white 5-bar voice icon drawable (used by TopBarView)
 - GridIconDrawable: plain 4-rounded-squares grid icon, no glow (tools toggle, used by TopBarView)
@@ -159,13 +159,15 @@ Planned blocks (rename if you must, but keep the map true):
 - ContextPolicy: password-field check + context cap (pure Kotlin, unit tested)
 - ActionApplier: applyAction logic (pure Kotlin, unit tested)
 - TextBoxEditor: reads and writes the textbox through the input connection
-- SettingsStore: language choice, backend URL, device ID, mic-requested flag (in `settings/`)
+- SettingsStore: language choice, backend URL, device ID, mic-requested flag, keyboard height dp (in `settings/`)
+- BoardHeight: DEFAULT=51 / MIN=40 / MAX=70, clamp, fromDrag, numbers-only summary (pure Kotlin, unit tested, in `settings/`)
+- KeyboardHeightActivity: drag-to-size 5-row blank Canvas preview picker, saves on ACTION_UP / Save, Reset restores 51 dp, exported=false (in `settings/`)
 - LanguageList: 25 names, pinned picker order, 1-to-5 rule, CSV format/parse (pure Kotlin, unit tested, in `settings/`)
-- MainActivity: 4-step setup timeline (enable/switch/mic/languages) with live state detection in onResume, language dialog, debug-only backend URL, Continue+finish; delegates to SettingsStore/LanguageList/SetupSteps (in `settings/`)
-- SetupSteps: DONE/CURRENT/UPCOMING from 4 booleans + continueEnabled (pure Kotlin, unit tested, in `settings/`)
+- MainActivity: 5-step setup timeline (enable/switch/mic/languages/keyboard height) with live state detection in onResume, pickers, Continue+finish; delegates to SettingsStore/LanguageList/BoardHeight/SetupSteps (in `settings/`)
+- SetupSteps: DONE/CURRENT/UPCOMING for 5 steps + non-blocking height term in continueEnabled (pure Kotlin, unit tested, in `settings/`)
 - TourCards: 4-card tour content + next/back/skip/button rules (pure Kotlin, unit tested, in `settings/`)
 - TourActivity: one-time tour after Setup Continue (swipe/Next/Back/Skip, seen flag, ends at Home, in `settings/`)
-- HomeActivity: Home + Settings tabs, cached /v1/me first, 30s refresh, logout; routing target (in `settings/`)
+- HomeActivity: Home + Settings tabs (Languages + Keyboard height rows), cached /v1/me first, 30s refresh, logout; routing target (in `settings/`)
 - HomeRouter: WELCOME/SETUP/HOME from login+setup flags (pure Kotlin, unit tested, in `settings/`)
 - HomeData: greeting/name/ring/resets/plan rules (pure Kotlin, unit tested, in `settings/`)
 - MeParser: /v1/me parse + cache codec, UsageSnapshot (pure org.json, unit tested, in `settings/`)
