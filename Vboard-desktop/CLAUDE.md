@@ -19,8 +19,6 @@ Windows voice-to-text app for Vboard ("Speak how you think. Type how you want.")
 - Restore the user's clipboard after any copy/paste trick.
 - Windows only for now.
 - Local backend default http://127.0.0.1:8000 from settings, never hardcoded. M1 runs without login (local AUTH_REQUIRED=false).
-- No secrets in the app. Provider keys live only on the backend.
-- Unverified: silence RMS threshold differs between old config (5.0) and AudioSettings (20.0); backend owner must confirm which settings object is live.
 
 ## Backend contract (verified in contract/openapi.json + ../Vboard_backend/app/api/v1/*.py)
 - `POST /v1/auth/google` (id_token, device_id?, app_version?) -> {access_token, refresh_token, expires_in, user}. `POST /v1/auth/refresh` (refresh_token, device_id?) -> same pair; old token revoked, reuse burns the session (401, sign in again). `POST /v1/auth/logout` (device_id?) + Bearer -> 204. Also `POST /v1/auth/logout-all`, `PATCH /v1/me` (name), `DELETE /v1/me`, `GET /v1/me` -> {user, plan, voice{words_used,words_limit,resets_at}, cleanup{used,limit}, streak_days}.
@@ -56,4 +54,6 @@ C:\Users\laksh\Desktop\Vboard\Vboard-desktop\.claude\agents\security-fixer.md  r
 - [ ] M4: clean up selected text
 - [ ] M5: settings (hotkey, languages), usage from `/v1/me`, limit messages
 - [ ] M7: installer (.exe), signing certificate, auto-update
--- [ ] M6: clean whole box with the size cap
+-- [ ] M6: clean whole box with the size cap 
+
+

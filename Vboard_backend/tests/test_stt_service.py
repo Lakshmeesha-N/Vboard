@@ -135,3 +135,85 @@ async def test_transcribe_retry_on_500_fails_maps_to_meta_api_error():
     assert mock_client.post.call_count == 2
     assert "Internal Server Error" not in str(exc_info.value)
     assert exc_info.value.status_code == 500
+
+
+def _transport_exc(kind):
+    req = httpx.Request("POST", "https://api.meta.ai/v1/asr/transcribe")
+    if kind == "connect":
+        return httpx.ConnectError("connection refused", request=req)
+    if kind == "read_timeout":
+        return httpx.ReadTimeout("timed out", request=req)
+    return httpx.ConnectTimeout("connect timed out", request=req)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["connect", "read_timeout", "connect_timeout"])
+async def test_transcribe_retries_on_connection_error_succeeds(kind):
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    mock_client.base_url = httpx.URL("https://api.meta.ai/v1")
+    ok_resp = httpx.Response(
+        200,
+        json={"transcript": "recovered", "audioDurationMs": 800},
+    )
+    mock_client.post = AsyncMock(side_effect=[_transport_exc(kind), ok_resp])
+
+    with patch("app.providers.stt.meta.get_meta_client", return_value=mock_client):
+        with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
+            res = await transcribe(b"fake_wav_bytes")
+
+    assert res.transcript == "recovered"
+    assert mock_client.post.call_count == 2
+    mock_sleep.assert_awaited_once_with(0.3)
+
+
+@pytest.mark.asyncio
+async def test_transcribe_connection_error_exhausts_retries():
+    # 1 initial attempt + 2 retries = 3 calls, then MetaApiError.
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    mock_client.base_url = httpx.URL("https://api.meta.ai/v1")
+    mock_client.post = AsyncMock(
+        side_effect=[_transport_exc("connect") for _ in range(3)]
+    )
+
+    with patch("app.providers.stt.meta.get_meta_client", return_value=mock_client):
+        with patch("asyncio.sleep", new_callable=AsyncMock):
+            with pytest.raises(MetaApiError) as exc_info:
+                await transcribe(b"fake_wav_bytes")
+
+    assert mock_client.post.call_count == 3
+    assert "connection error" in str(exc_info.value)
+    assert "[ConnectError]" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_transcribe_blank_timeout_message_still_named():
+    # httpx timeout exceptions often stringify to "" — the raised message
+    # must still name the failure type instead of ending in a bare colon.
+    req = httpx.Request("POST", "https://api.meta.ai/v1/asr/transcribe")
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    mock_client.base_url = httpx.URL("https://api.meta.ai/v1")
+    mock_client.post = AsyncMock(
+        side_effect=[httpx.ReadTimeout("", request=req) for _ in range(3)]
+    )
+
+    with patch("app.providers.stt.meta.get_meta_client", return_value=mock_client):
+        with patch("asyncio.sleep", new_callable=AsyncMock):
+            with pytest.raises(MetaApiError) as exc_info:
+                await transcribe(b"fake_wav_bytes")
+
+    assert str(exc_info.value) == "Meta API connection error [ReadTimeout]"
+    assert mock_client.post.call_count == 3
+
+
+@pytest.mark.asyncio
+async def test_transcribe_client_not_initialized_maps_to_meta_api_error():
+    # get_meta_client RuntimeError (client missing/closed) -> 502-style
+    # MetaApiError, never an unhandled 500.
+    with patch(
+        "app.providers.stt.meta.get_meta_client",
+        side_effect=RuntimeError("Meta client is not initialized or has been closed"),
+    ):
+        with pytest.raises(MetaApiError) as exc_info:
+            await transcribe(b"fake_wav_bytes")
+
+    assert "not initialized" in str(exc_info.value)
