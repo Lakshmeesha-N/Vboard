@@ -46,18 +46,26 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def meta_api_error_handler(
         request: Request, exc: MetaApiError
     ) -> JSONResponse:
-        # str(exc) holds the exact upstream/network reason (e.g. connect
-        # error, timeout); the client still gets a generic message.
+        # Log the exact failure reason server-side, but show the client a
+        # correct, safe category message — never raw upstream text.
         logger.error(
             "Meta STT failed: path={} error={}: {}",
             request.url.path,
             type(exc).__name__,
             str(exc),
         )
-        # Never leak Meta API internals or raw server traces
+        lowered = str(exc).lower()
+        if "not initialized" in lowered:
+            detail = "Speech-to-text service is unavailable right now"
+        elif "timeout" in lowered:
+            detail = "Speech-to-text service timed out. Please try again."
+        elif "connection error" in lowered:
+            detail = "Could not connect to speech-to-text service. Please try again."
+        else:
+            detail = "Meta speech-to-text service error"
         return JSONResponse(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            content={"detail": "Meta speech-to-text service error"},
+            content={"detail": detail},
         )
 
     @app.exception_handler(Exception)

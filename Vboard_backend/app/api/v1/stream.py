@@ -13,6 +13,7 @@ from typing import Optional
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from loguru import logger
+from starlette.websockets import WebSocketDisconnected
 
 from app.core.config import settings
 from app.core.exceptions import (
@@ -267,7 +268,7 @@ async def stream_endpoint(websocket: WebSocket) -> None:
                     if isinstance(frame, dict) and frame.get("type") == "end":
                         return
                     # Ignore unknown text frames.
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, WebSocketDisconnected):
             return
         finally:
             await queue.put(None)
