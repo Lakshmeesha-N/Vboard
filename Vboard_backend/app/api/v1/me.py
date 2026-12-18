@@ -98,15 +98,16 @@ async def update_me_consent(
 
 @router.delete("/me/data", response_model=MeDataDeleteResponse)
 async def delete_me_data(request: Request) -> MeDataDeleteResponse:
-    """Delete the caller's saved voice samples (objects + rows).
+    """Record the caller's voice-data deletion request (mark only).
 
-    Consent is switched off first so nothing new can be saved while the
-    deletion runs. Partial storage failures still return 200 with counts
-    (failed rows are kept for a retry); a second call returns zeros.
+    Sets consent off (so nothing new is saved) and stamps
+    data_delete_requested_at; files/rows are NOT deleted here — the team
+    handles actual deletion later from that timestamp. Idempotent:
+    repeat calls keep the original requested_at. Counts are always 0.
     """
     # Lazy imports keep the app bootable without jwt/sqlalchemy installed.
     from app.core.exceptions import AppError
-    from app.services import auth_service, storage_service, usage_service
+    from app.services import auth_service, usage_service
 
     if not settings.DATABASE_URL:
         raise AppError("Account service is not configured", status_code=501)
@@ -122,10 +123,19 @@ async def delete_me_data(request: Request) -> MeDataDeleteResponse:
         )
         user.training_consent = False
         user.consent_updated_at = datetime.now(timezone.utc)
-        user_id = user.id
+        if user.data_delete_requested_at is None:
+            user.data_delete_requested_at = user.consent_updated_at
+        requested_at = user.data_delete_requested_at
+        if requested_at is not None and requested_at.tzinfo is None:
+            requested_at = requested_at.replace(tzinfo=timezone.utc)
 
-    counts = storage_service.delete_user_samples(user_id)
-    return MeDataDeleteResponse(**counts)
+    return MeDataDeleteResponse(
+        deleted_files=0,
+        deleted_rows=0,
+        failed=0,
+        deletion_requested=True,
+        requested_at=requested_at.isoformat() if requested_at else None,
+    )
 
 
 @router.delete("/me", status_code=204)

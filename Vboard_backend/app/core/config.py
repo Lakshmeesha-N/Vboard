@@ -44,15 +44,15 @@ class Settings(BaseSettings):
 
     # Audio Guardrail settings
     MAX_AUDIO_BYTES: int = Field(
-        default=5 * 1024 * 1024,
-        description="Maximum allowed audio upload size in bytes (5 MB)",
+        default=12 * 1024 * 1024,
+        description="Maximum allowed audio upload size in bytes (12 MB)",
     )
     MIN_AUDIO_DURATION_S: float = Field(
         default=0.3,
         description="Minimum allowed audio duration in seconds",
     )
     MAX_AUDIO_DURATION_S: float = Field(
-        default=60.0,
+        default=240.0,
         description="Maximum allowed audio duration in seconds",
     )
     SILENCE_RMS_THRESHOLD: float = Field(
@@ -138,3 +138,5 @@ class Settings(BaseSettings):
 # Single global config instance
 settings = Settings()
 config = settings
+
+

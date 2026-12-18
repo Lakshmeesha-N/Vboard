@@ -113,6 +113,7 @@ async def test_me_success_free(db, monkeypatch):
         "name": "Test User",
         "training_consent": False,
         "consent_updated_at": None,
+        "data_delete_requested_at": None,
     }
     assert isinstance(data["user"]["id"], str)
     assert data["plan"] == "free"
@@ -519,6 +520,7 @@ async def test_get_me_shape_unchanged_apart_from_consent_fields(db, monkeypatch)
         "name",
         "training_consent",
         "consent_updated_at",
+        "data_delete_requested_at",
     }
     assert set(data["voice"].keys()) == {"words_used", "words_limit", "resets_at"}
     assert set(data["cleanup"].keys()) == {"used", "limit"}
@@ -599,9 +601,10 @@ def _headers(public_id="usr_test1"):
 
 
 @pytest.mark.asyncio
-async def test_delete_me_data_deletes_only_caller_and_turns_consent_off(
+async def test_delete_me_data_marks_request_only_caller_and_turns_consent_off(
     db, monkeypatch, fake_storage
 ):
+    """Mark-only: consent off + requested_at stamped; files/rows stay."""
     monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
     _add_user("usr_test1")
     _add_user("usr_other", email="other@example.com")
@@ -621,25 +624,35 @@ async def test_delete_me_data_deletes_only_caller_and_turns_consent_off(
         resp = await client.delete("/v1/me/data", headers=_headers())
 
     assert resp.status_code == 200
-    assert resp.json() == {"deleted_files": 2, "deleted_rows": 2, "failed": 0}
-    assert _sample_paths("usr_test1") == set()
+    body = resp.json()
+    assert body["deleted_files"] == 0
+    assert body["deleted_rows"] == 0
+    assert body["failed"] == 0
+    assert body["deletion_requested"] is True
+    assert body["requested_at"] is not None
+    # Nothing actually deleted yet — team handles deletion later.
+    assert _sample_paths("usr_test1") == {
+        "users/usr_test1/a.wav",
+        "users/usr_test1/b.wav",
+    }
     assert _sample_paths("usr_other") == {"users/usr_other/c.wav"}
-    assert "users/usr_other/c.wav" in fake_storage.objects
-    assert "users/usr_test1/a.wav" not in fake_storage.objects
+    assert "users/usr_test1/a.wav" in fake_storage.objects
+    assert fake_storage.deleted == []
     row = _consent_row("usr_test1")
     assert row.training_consent is False
     assert row.consent_updated_at is not None
+    assert row.data_delete_requested_at is not None
+    other = _consent_row("usr_other")
+    assert other.data_delete_requested_at is None
 
 
 @pytest.mark.asyncio
-async def test_delete_me_data_partial_failure_then_idempotent(
+async def test_delete_me_data_idempotent_keeps_first_requested_at(
     db, monkeypatch, fake_storage
 ):
     monkeypatch.setattr(settings, "JWT_SECRET", TEST_SECRET)
     _add_user("usr_test1")
     _add_sample("usr_test1", "users/usr_test1/a.wav", fake_storage)
-    _add_sample("usr_test1", "users/usr_test1/b.wav", fake_storage)
-    fake_storage.fail_delete_keys = {"users/usr_test1/b.wav"}
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
@@ -647,16 +660,20 @@ async def test_delete_me_data_partial_failure_then_idempotent(
     ) as client:
         resp = await client.delete("/v1/me/data", headers=_headers())
         assert resp.status_code == 200
-        assert resp.json() == {"deleted_files": 1, "deleted_rows": 1, "failed": 1}
-        assert _sample_paths("usr_test1") == {"users/usr_test1/b.wav"}
-
-        fake_storage.fail_delete_keys = set()
-        resp = await client.delete("/v1/me/data", headers=_headers())
-        assert resp.json() == {"deleted_files": 1, "deleted_rows": 1, "failed": 0}
+        first = resp.json()["requested_at"]
+        assert first is not None
 
         resp = await client.delete("/v1/me/data", headers=_headers())
         assert resp.status_code == 200
-        assert resp.json() == {"deleted_files": 0, "deleted_rows": 0, "failed": 0}
+        body = resp.json()
+        assert body["deleted_files"] == 0
+        assert body["deleted_rows"] == 0
+        assert body["failed"] == 0
+        assert body["deletion_requested"] is True
+        assert body["requested_at"] == first
+
+    assert _sample_paths("usr_test1") == {"users/usr_test1/a.wav"}
+    assert fake_storage.deleted == []
 
 
 @pytest.mark.asyncio
@@ -674,6 +691,7 @@ async def test_delete_me_data_no_token_401(db, monkeypatch, fake_storage):
     assert resp.status_code == 401
     assert resp.json() == {"detail": "Missing bearer token"}
     assert _sample_paths("usr_test1") == {"users/usr_test1/a.wav"}
+    assert _consent_row("usr_test1").data_delete_requested_at is None
 
 
 @pytest.mark.asyncio

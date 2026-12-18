@@ -9,6 +9,7 @@ class MeUser(BaseModel):
     name: Optional[str] = None
     training_consent: bool = False
     consent_updated_at: Optional[str] = None  # ISO string or null
+    data_delete_requested_at: Optional[str] = None  # ISO string or null
 
 
 class MeVoice(BaseModel):
@@ -38,9 +39,13 @@ class MeConsentResponse(BaseModel):
 
 
 class MeDataDeleteResponse(BaseModel):
+    # Endpoint only records the request; deletion counts stay 0 here.
+    # Actual file/row deletion is handled later by the team.
     deleted_files: int
     deleted_rows: int
     failed: int
+    deletion_requested: bool = True
+    requested_at: Optional[str] = None  # ISO string
 
 
 class MeResponse(BaseModel):

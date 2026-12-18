@@ -24,7 +24,7 @@ class DbSettings(BaseSettings):
     # Hidden weekly audio cap; assumption until you set the value (see summary)
     FREE_WEEKLY_AUDIO_S: float = 1800.0
     PREMIUM_WEEKLY_AUDIO_S: float = 18000.0
-    MAX_CLIP_S: float = 60.0
+    MAX_CLIP_S: float = 240.0
     REQ_PER_MIN: int = 10
 
     # Cleanup (/v1/agent) quota, tracked from content/box chars, separate from voice

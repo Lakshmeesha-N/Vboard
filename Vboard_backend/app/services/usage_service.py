@@ -309,6 +309,9 @@ def me_summary(session: Session, user: User) -> dict:
     consent_ts = user.consent_updated_at
     if consent_ts is not None and consent_ts.tzinfo is None:
         consent_ts = consent_ts.replace(tzinfo=timezone.utc)
+    delete_ts = user.data_delete_requested_at
+    if delete_ts is not None and delete_ts.tzinfo is None:
+        delete_ts = delete_ts.replace(tzinfo=timezone.utc)
     return {
         "user": {
             "id": user.public_id,
@@ -316,6 +319,9 @@ def me_summary(session: Session, user: User) -> dict:
             "name": user.name,
             "training_consent": bool(user.training_consent),
             "consent_updated_at": consent_ts.isoformat() if consent_ts else None,
+            "data_delete_requested_at": (
+                delete_ts.isoformat() if delete_ts else None
+            ),
         },
         "plan": user.plan,
         "voice": {

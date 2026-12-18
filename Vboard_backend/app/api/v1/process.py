@@ -30,7 +30,7 @@ from app.services import pipeline
 router = APIRouter()
 
 # Total budget for guardrail + STT + LLM. Exceeding it returns 504.
-PROCESS_TIMEOUT_S = 60.0
+PROCESS_TIMEOUT_S = 240.0
 
 
 @router.post("/process", response_model=ProcessResponse)

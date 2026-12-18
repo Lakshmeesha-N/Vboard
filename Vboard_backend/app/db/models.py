@@ -73,6 +73,11 @@ class User(Base):
     consent_policy_version: Mapped[str | None] = mapped_column(
         String(32), nullable=True, default=None
     )
+    # Set by DELETE /v1/me/data. Actual file/row deletion is handled later
+    # by the team from this timestamp; consent=false stops new saves meanwhile.
+    data_delete_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
 
 
 class Device(Base):

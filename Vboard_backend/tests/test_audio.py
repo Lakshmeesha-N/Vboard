@@ -141,12 +141,22 @@ def test_duration_under_minimum_rejected():
 
 
 def test_duration_over_maximum_rejected():
-    # Build a minimal WAV header indicating 65 seconds
-    wav_bytes = create_in_memory_wav(sample_rate=16000, duration_s=61.0)
+    # Just over the configured maximum clip length (240s).
+    wav_bytes = create_in_memory_wav(
+        sample_rate=16000, duration_s=settings.MAX_AUDIO_DURATION_S + 1.0
+    )
     with pytest.raises(InvalidAudioError) as exc_info:
         validate_wav_bytes(wav_bytes)
     assert exc_info.value.status_code == 400
     assert "exceeds maximum" in str(exc_info.value).lower()
+
+
+def test_duration_120s_accepted():
+    # Regression: 120s clips are within the limit and must pass the guardrail.
+    wav_bytes = create_in_memory_wav(sample_rate=16000, duration_s=120.0)
+    result = validate_wav_bytes(wav_bytes)
+    assert result.duration_s == pytest.approx(120.0, abs=0.5)
+    assert result.sample_rate == 16000
 
 
 def test_duration_calculated_from_actual_frames_not_spoofed_header():

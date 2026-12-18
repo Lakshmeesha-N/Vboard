@@ -18,6 +18,8 @@ _PINNED_DEFAULTS = {
     "DEFAULT_VOICE_MODEL": "muse-voice-transcribe-1.0",
     "META_BASE_URL": "https://api.meta.ai/v1",
     "SPARK_REASONING_EFFORT": "minimal",
+    "MAX_AUDIO_DURATION_S": 240.0,
+    "MAX_AUDIO_BYTES": 12 * 1024 * 1024,
 }
 
 
