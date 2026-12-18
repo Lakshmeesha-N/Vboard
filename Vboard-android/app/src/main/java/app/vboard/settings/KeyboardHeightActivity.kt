@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
@@ -23,9 +25,10 @@ import app.vboard.R
 
 /**
  * Standalone drag-to-size keyboard height picker. Opened from Setup step 5
- * and Home -> Settings. Dragging resizes the mini preview live and saves ONLY
- * on release (ACTION_UP). Back exits without saving an in-progress drag; a
- * released drag is already saved immediately. Numbers only, no typed text.
+ * and Home -> Settings. The full-width mockup sits docked at the bottom edge
+ * like the real keyboard; dragging its top strip up grows it and down shrinks
+ * it. Saves ONLY on release (ACTION_UP) or Save. Back exits without saving an
+ * in-progress drag; a released drag is already saved. Numbers only, no text.
  */
 class KeyboardHeightActivity : AppCompatActivity() {
 
@@ -48,17 +51,6 @@ class KeyboardHeightActivity : AppCompatActivity() {
                 ?: store.getKeyboardHeightDp(),
         )
 
-        val root = findViewById<View>(R.id.height_root)
-        val baseBottom = root.paddingBottom
-        val baseLeft = root.paddingLeft
-        val baseTop = root.paddingTop
-        val baseRight = root.paddingRight
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(baseLeft, baseTop, baseRight, baseBottom + bars.bottom)
-            insets
-        }
-
         findViewById<ImageView>(R.id.btn_back).apply {
             setImageDrawable(BackArrowDrawable(this@KeyboardHeightActivity))
             setOnClickListener { finish() }
@@ -70,7 +62,7 @@ class KeyboardHeightActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP,
+                Gravity.BOTTOM,
             )
             setOnTouchListener { v, event -> handleDrag(v, event) }
         }
@@ -78,6 +70,13 @@ class KeyboardHeightActivity : AppCompatActivity() {
         container.post {
             previewView.maxFrameHeightPx = container.height
             renderPreview()
+        }
+
+        val root = findViewById<View>(R.id.height_root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            previewView.bottomInsetPx = bars.bottom
+            insets
         }
 
         findViewById<TextView>(R.id.btn_reset_height).setOnClickListener {
@@ -119,6 +118,7 @@ class KeyboardHeightActivity : AppCompatActivity() {
                 val next = BoardHeight.fromDrag(dragStartDp, event.rawY - dragStartRawY, density)
                 if (next != previewDp) {
                     previewDp = next
+                    previewView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     renderPreview()
                 }
                 true
@@ -163,8 +163,8 @@ class KeyboardHeightActivity : AppCompatActivity() {
         (value * resources.displayMetrics.density).toInt()
 
     /**
-     * Minimal Canvas preview of the 5-row keyboard inside a grey rounded frame
-     * with a bottom drag handle. Draws blank keycaps only (no text).
+     * Full-width bottom-docked Canvas preview of the 5-row keyboard with a
+     * drag handle strip along its top edge. Draws blank keycaps only (no text).
      */
     private class HeightPreviewView(context: Context) : View(context) {
         var rowHeightDp: Int = BoardHeight.DEFAULT_DP
@@ -186,11 +186,20 @@ class KeyboardHeightActivity : AppCompatActivity() {
                 }
             }
 
+        var bottomInsetPx: Int = 0
+            set(value) {
+                if (field != value) {
+                    field = value
+                    requestLayout()
+                    invalidate()
+                }
+            }
+
         private var activeDrag = false
 
         private val density = context.resources.displayMetrics.density
         private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ContextCompat.getColor(context, R.color.setup_card)
+            color = ContextCompat.getColor(context, R.color.keyboard_surface)
             style = Paint.Style.FILL
         }
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -216,6 +225,7 @@ class KeyboardHeightActivity : AppCompatActivity() {
             style = Paint.Style.FILL
         }
         private val frameRect = RectF()
+        private val framePath = Path()
         private val keyRect = RectF()
         private val handleRect = RectF()
 
@@ -227,7 +237,9 @@ class KeyboardHeightActivity : AppCompatActivity() {
         }
 
         private fun desiredHeightPx(): Int {
-            val raw = ((rowHeightDp * ROW_COUNT + ROW_GAP_DP * (ROW_COUNT - 1) + FRAME_TOP_DP + FRAME_BOTTOM_DP) * density).toInt()
+            val content = ((rowHeightDp * ROW_COUNT + ROW_GAP_DP * (ROW_COUNT - 1) +
+                FRAME_TOP_DP + FRAME_BOTTOM_DP) * density).toInt()
+            val raw = content + bottomInsetPx
             return if (maxFrameHeightPx > 0) raw.coerceAtMost(maxFrameHeightPx) else raw
         }
 
@@ -244,29 +256,39 @@ class KeyboardHeightActivity : AppCompatActivity() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val halfStroke = borderPaint.strokeWidth / 2f
-            frameRect.set(halfStroke, halfStroke, width - halfStroke, height - halfStroke)
-            val frameRadius = 16f * density
-            canvas.drawRoundRect(frameRect, frameRadius, frameRadius, framePaint)
-            canvas.drawRoundRect(
-                frameRect,
-                frameRadius,
-                frameRadius,
-                if (activeDrag) activeBorderPaint else borderPaint,
-            )
+            val r = 16f * density
+            val radii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            framePath.reset()
+            frameRect.set(0f, 0f, width.toFloat(), height.toFloat())
+            framePath.addRoundRect(frameRect, radii, Path.Direction.CW)
+            canvas.drawPath(framePath, framePaint)
+
+            val stroke = if (activeDrag) activeBorderPaint else borderPaint
+            val half = stroke.strokeWidth / 2f
+            framePath.reset()
+            frameRect.set(half, half, width - half, height + stroke.strokeWidth)
+            framePath.addRoundRect(frameRect, radii, Path.Direction.CW)
+            canvas.drawPath(framePath, stroke)
+
+            val topStrip = FRAME_TOP_DP * density
+            val handleW = 48f * density
+            val handleH = 4f * density
+            val handleLeft = (width - handleW) / 2f
+            val handleTop = (topStrip - handleH) / 2f
+            handleRect.set(handleLeft, handleTop, handleLeft + handleW, handleTop + handleH)
+            canvas.drawRoundRect(handleRect, handleH / 2f, handleH / 2f, handlePaint)
 
             val padX = FRAME_SIDE_DP * density
-            val top = FRAME_TOP_DP * density
-            val bottomReserve = FRAME_BOTTOM_DP * density
+            val bottomPad = FRAME_BOTTOM_DP * density + bottomInsetPx
             val gap = ROW_GAP_DP * density
-            val available = (height - top - bottomReserve - gap * (ROW_COUNT - 1)).coerceAtLeast(1f)
+            val available = (height - topStrip - bottomPad - gap * (ROW_COUNT - 1)).coerceAtLeast(1f)
             val rowH = available / ROW_COUNT
             val keyGap = KEY_GAP_DP * density
             val keyRadius = 6f * density
             val innerW = (width - padX * 2f).coerceAtLeast(1f)
 
             for (rowIndex in 0 until ROW_COUNT) {
-                val y = top + rowIndex * (rowH + gap)
+                val y = topStrip + rowIndex * (rowH + gap)
                 val spec = ROW_WEIGHTS[rowIndex]
                 val totalWeight = spec.sumOf { it.first.toDouble() }.toFloat()
                 val usableW = (innerW - keyGap * (spec.size - 1)).coerceAtLeast(1f)
@@ -283,21 +305,13 @@ class KeyboardHeightActivity : AppCompatActivity() {
                     x += keyW + keyGap
                 }
             }
-
-            // Bottom drag handle pill
-            val handleW = 44f * density
-            val handleH = 4f * density
-            val handleLeft = (width - handleW) / 2f
-            val handleTop = height - (bottomReserve + handleH) / 2f
-            handleRect.set(handleLeft, handleTop, handleLeft + handleW, handleTop + handleH)
-            canvas.drawRoundRect(handleRect, handleH / 2f, handleH / 2f, handlePaint)
         }
 
         private companion object {
             const val ROW_COUNT = 5
-            const val FRAME_TOP_DP = 10f
-            const val FRAME_SIDE_DP = 8f
-            const val FRAME_BOTTOM_DP = 22f
+            const val FRAME_TOP_DP = 24f
+            const val FRAME_SIDE_DP = 6f
+            const val FRAME_BOTTOM_DP = 8f
             const val ROW_GAP_DP = 4f
             const val KEY_GAP_DP = 4f
 

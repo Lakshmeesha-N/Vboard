@@ -161,7 +161,7 @@ Planned blocks (rename if you must, but keep the map true):
 - TextBoxEditor: reads and writes the textbox through the input connection
 - SettingsStore: language choice, backend URL, device ID, mic-requested flag, keyboard height dp (in `settings/`)
 - BoardHeight: DEFAULT=51 / MIN=40 / MAX=70, clamp, fromDrag, numbers-only summary (pure Kotlin, unit tested, in `settings/`)
-- KeyboardHeightActivity: drag-to-size 5-row blank Canvas preview picker, saves on ACTION_UP / Save, Reset restores 51 dp, exported=false (in `settings/`)
+- KeyboardHeightActivity: full-width bottom-docked 5-row blank Canvas preview, drag top bar up=taller/down=shorter, saves on ACTION_UP / Save, Reset restores 51 dp, exported=false (in `settings/`)
 - LanguageList: 25 names, pinned picker order, 1-to-5 rule, CSV format/parse (pure Kotlin, unit tested, in `settings/`)
 - MainActivity: 5-step setup timeline (enable/switch/mic/languages/keyboard height) with live state detection in onResume, pickers, Continue+finish; delegates to SettingsStore/LanguageList/BoardHeight/SetupSteps (in `settings/`)
 - SetupSteps: DONE/CURRENT/UPCOMING for 5 steps + non-blocking height term in continueEnabled (pure Kotlin, unit tested, in `settings/`)

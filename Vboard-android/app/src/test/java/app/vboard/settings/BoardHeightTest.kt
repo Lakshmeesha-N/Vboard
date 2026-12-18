@@ -23,16 +23,18 @@ class BoardHeightTest {
     }
 
     @Test
-    fun fromDrag_downIncreases_upDecreases_zeroUnchanged() {
-        assertEquals(56, BoardHeight.fromDrag(51, 15f, 3f))
-        assertEquals(46, BoardHeight.fromDrag(51, -15f, 3f))
+    fun fromDrag_upIncreases_downDecreases_zeroUnchanged() {
+        // 5 rows share the drag so the top edge moves 1:1 with the finger.
+        assertEquals(56, BoardHeight.fromDrag(51, -75f, 3f))
+        assertEquals(46, BoardHeight.fromDrag(51, 75f, 3f))
         assertEquals(51, BoardHeight.fromDrag(51, 0f, 3f))
+        assertEquals(51, BoardHeight.fromDrag(51, -6f, 3f))
     }
 
     @Test
     fun fromDrag_hugeDragClampsAtBounds() {
-        assertEquals(70, BoardHeight.fromDrag(51, 5000f, 2f))
-        assertEquals(40, BoardHeight.fromDrag(51, -5000f, 2f))
+        assertEquals(70, BoardHeight.fromDrag(51, -5000f, 2f))
+        assertEquals(40, BoardHeight.fromDrag(51, 5000f, 2f))
     }
 
     @Test
