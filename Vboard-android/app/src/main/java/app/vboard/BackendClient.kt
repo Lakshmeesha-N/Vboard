@@ -65,6 +65,9 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
         val request = Request.Builder().url(endpoint).post(form)
         if (bearer != null) request.header("Authorization", "Bearer $bearer")
         val call = http.newCall(request.build())
+        // Long takes need processing time past the audio itself; a flat 20s
+        // killed healthy 45s+ sends while the server kept working.
+        call.timeout().timeout(callTimeoutMsForAudio(wav.size), TimeUnit.MILLISECONDS)
         active = call
         try {
             call.execute().use { response ->
@@ -263,6 +266,16 @@ class BackendClient(baseUrl: String, client: OkHttpClient? = null) {
         const val CONNECT_TIMEOUT_MS = 5_000L
         const val CALL_TIMEOUT_MS = 20_000L
         const val CALL_TIMEOUT_AGENT_MS = 25_000L
+
+        /**
+         * Per-call timeout for one WAV take: audio duration (16 kHz mono
+         * 16-bit = 32 bytes/ms past the 44-byte header) plus a 60s
+         * processing margin, floored at [CALL_TIMEOUT_MS], capped at 240s.
+         */
+        fun callTimeoutMsForAudio(wavBytes: Int): Long {
+            val audioMs = (wavBytes - 44).coerceAtLeast(0) / 32L
+            return (audioMs + 60_000L).coerceIn(CALL_TIMEOUT_MS, 240_000L)
+        }
         const val PART_AUDIO = "audio"
         const val PART_LANGUAGES = "languages"
         const val PART_CONTEXT = "context_text"

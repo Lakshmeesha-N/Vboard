@@ -219,11 +219,15 @@ class VoiceStreamRunner(
         /** Pre-open queue cap: ~2 s of audio so the first syllable survives dial-up. */
         private const val PREOPEN_MAX_CHUNKS = 20
 
-        /** Whole-utterance guard from `start` (30 s cap + final-action margin). */
-        private const val OVERALL_TIMEOUT_MS = 45_000L
+        /**
+         * Whole-utterance guard from `start`: recorder cap plus the final
+         * wait, so long takes are never cut mid-speech. Tied to
+         * [Recorder]-side [app.vboard.WavBuilder.MAX_DURATION_MS].
+         */
+        private const val OVERALL_TIMEOUT_MS = 240_000L // 180s cap + 60s final wait
 
         /** Wait for `final` after `end` before falling back to POST. */
-        private const val FINAL_TIMEOUT_MS = 25_000L
+        private const val FINAL_TIMEOUT_MS = 60_000L
 
         private const val PACER_INTERVAL_MS = 100L
 
