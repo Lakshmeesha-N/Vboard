@@ -52,6 +52,18 @@ def _default_ws_connect(url: str, **kwargs):  # type: ignore[no-untyped-def]
     return websockets.connect(url, **kwargs)
 
 
+def _connection_error_message(exc: httpx.HTTPError) -> str:
+    """Log/display text for a failed Meta HTTP call.
+
+    Always names the httpx exception class, because timeout exceptions
+    often stringify to "" (the old blank log line). The exception's own
+    text is appended only when present; it stays server-side only.
+    """
+    detail = str(exc).strip()
+    suffix = f": {detail}" if detail else ""
+    return f"Meta API connection error [{type(exc).__name__}]{suffix}"
+
+
 class MetaSTTProvider:
     """
     STT provider backed by Meta Muse Voice Transcribe API.
@@ -92,9 +104,13 @@ class MetaSTTProvider:
         Raises:
             InvalidAudioError: HTTP 400 / 413 from Meta ASR.
             RateLimitedError: HTTP 429 from Meta ASR.
-            MetaApiError: Network error or HTTP 500 (after one retry).
+            MetaApiError: Network error (after up to 2 retries), HTTP 500
+                (after one retry), or the shared client is not initialized.
         """
-        client = get_meta_client()
+        try:
+            client = get_meta_client()
+        except RuntimeError:
+            raise MetaApiError("Meta API client is not initialized") from None
         endpoint = f"{str(client.base_url).rstrip('/')}/asr/transcribe"
 
         request_payload: dict = {
@@ -112,14 +128,30 @@ class MetaSTTProvider:
 
         start_time = time.perf_counter()
 
+        async def _post_with_conn_retries() -> httpx.Response:
+            # Transport failures only (connect/read/write/timeout): retry
+            # twice, 3 attempts total, 0.3s apart. HTTP status codes are
+            # handled by the caller and are never retried here (429 neither).
+            last_exc: Optional[httpx.HTTPError] = None
+            for attempt in range(3):
+                try:
+                    return await client.post(endpoint, files=files)
+                except (httpx.TimeoutException, httpx.NetworkError) as exc:
+                    last_exc = exc
+                    if attempt < 2:
+                        await asyncio.sleep(0.3)
+            raise MetaApiError(_connection_error_message(last_exc)) from None
+
         try:
-            response = await client.post(endpoint, files=files)
+            response = await _post_with_conn_retries()
             # Retry once on HTTP 500 with a short delay
             if response.status_code == 500:
                 await asyncio.sleep(0.3)
-                response = await client.post(endpoint, files=files)
+                response = await _post_with_conn_retries()
+        except MetaApiError:
+            raise
         except httpx.HTTPError as exc:
-            raise MetaApiError(f"Meta API connection error: {exc}") from None
+            raise MetaApiError(_connection_error_message(exc)) from None
 
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
 

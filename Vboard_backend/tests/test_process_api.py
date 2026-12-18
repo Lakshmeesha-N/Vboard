@@ -351,7 +351,11 @@ async def test_process_upstream_rate_limited_returns_429(valid_16k_wav):
 async def test_process_upstream_meta_connection_error_returns_502(valid_16k_wav):
     with patch(
         "app.services.stt_service.transcribe",
-        new=AsyncMock(side_effect=MetaApiError("Meta API connection error")),
+        new=AsyncMock(
+            side_effect=MetaApiError(
+                "Meta API connection error [ConnectError]: connection refused"
+            )
+        ),
     ):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(
@@ -361,7 +365,47 @@ async def test_process_upstream_meta_connection_error_returns_502(valid_16k_wav)
             resp = await client.post("/v1/process", files=files)
 
     assert resp.status_code == 502
-    assert "service error" in resp.json()["detail"].lower()
+    assert resp.json()["detail"] == (
+        "Could not connect to speech-to-text service. Please try again."
+    )
+    assert "connection refused" not in resp.json()["detail"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "message, expected_detail",
+    [
+        (
+            "Meta API connection error [ReadTimeout]",
+            "Speech-to-text service timed out. Please try again.",
+        ),
+        (
+            "Meta API client is not initialized",
+            "Speech-to-text service is unavailable right now",
+        ),
+        (
+            "Meta API server error",
+            "Meta speech-to-text service error",
+        ),
+    ],
+)
+async def test_process_upstream_meta_error_display_messages(
+    valid_16k_wav, message, expected_detail
+):
+    # Client sees a correct category message, never the raw upstream text.
+    with patch(
+        "app.services.stt_service.transcribe",
+        new=AsyncMock(side_effect=MetaApiError(message)),
+    ):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            files = {"audio": ("audio.wav", valid_16k_wav, "audio/wav")}
+            resp = await client.post("/v1/process", files=files)
+
+    assert resp.status_code == 502
+    assert resp.json()["detail"] == expected_detail
 
 
 @pytest.mark.asyncio
