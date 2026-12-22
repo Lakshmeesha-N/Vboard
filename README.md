@@ -26,6 +26,10 @@ Vboard is an Android voice keyboard (Kotlin `InputMethodService`) with a FastAPI
 
 ![Small mode pills and back-to-full-keyboard navigation](docs/images/docs/images/small-mode.png)
 
+**Windows desktop client:** floating voice-dictation pill for Windows (`Vboard-desktop`).
+
+![Vboard Windows desktop floating mic pill](docs/images/docs/images/desktop.png)
+
 ---
 
 ## Why Vboard exists
