@@ -123,7 +123,7 @@ Vboard/
 │       ├── voice/                        # VoiceStreamRunner.kt, StreamClient.kt, StreamMessages.kt
 │       ├── suggest/                      # SuggestionController.kt, Suggester.kt, WordListLoader.kt
 │       └── settings/                     # WelcomeActivity, MainActivity, TourActivity, HomeActivity, AuthStore, TokenProvider, LanguageList
-└── Vboard-desktop/                       # Planned desktop client (currently empty)
+└── Vboard-desktop/                       # Desktop client
 ```
 
 ---
@@ -207,7 +207,6 @@ voice-test       # Push-to-talk laptop mic tester (requires .[devtools])
 The following items are **planned**:
 
 - **Android quota/limit UI and auth rollout**: Surface weekly usage/rate-limit messages (`429`) directly in the Android keyboard UI alongside full Google sign-in and Bearer token rollout. (Google sign-in screens, Keystore token storage, and Bearer headers exist in `Vboard-android`, while keyboard-level limit messaging is still pending.)
-- **Laptop (Windows) app**: Separate desktop client (`Vboard-desktop` repository; the folder in this workspace is currently empty).
 - **iPhone (iOS) app**: Planned for later, as iOS keyboard extensions cannot record from the microphone directly.
 
 ---
